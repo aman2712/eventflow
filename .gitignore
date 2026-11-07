@@ -1,0 +1,21 @@
+# data and large artifacts
+data/
+outputs/
+AI2210_EventFlow_Dataset.zip
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# latex build
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.bbl
+report/*.blg
+report/*.synctex.gz
+.DS_Store
