@@ -8,4 +8,5 @@ seaborn
 pyyaml
 tqdm
 jupyter
+pytest
 # add model-specific libraries (e.g. lightgbm) once the model lineup is decided
