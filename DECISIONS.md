@@ -1,0 +1,84 @@
+# Design decisions
+
+So why is the pipeline built the way it is? Every choice below has a decision, the evidence behind it, where that evidence lives, and what would make us change it. When a decision changes, add a new entry rather than editing the old one, so the history stays readable for the report and the oral exam.
+
+All numbers are reproducible: the audit and EDA notebooks regenerate the data findings, `python -m eventflow.validation_study` regenerates the validation study, and `results/experiments.csv` logs every run with its settings.
+
+**How the test set is used.** The test labels (`eventflow_test_labels.csv`) are for the final evaluation only, as the brief requires. No decision in this file was taken by looking at test-label performance. The audit notebook does print the test label mix next to training mixes, but only as a description of the data; D1 rests on evidence from training data and the test *inputs* alone.
+
+---
+
+## D1. Validation scheme: select on L − 30 cutoffs plus random cutoffs in 90–220, 5 folds by sequence
+
+**Decision.** Split sequences into 5 folds by `sequence_id` (`splits.make_folds`). On held-out sequences, score:
+- **`test_like_plus`** for model selection and tuning: the cutoff at prefix length L − 30, plus two random cutoffs with prefix length in [90, min(220, L − 1)] (`splits.make_cutoffs`, `splits.prediction_rows`);
+- **`test_like`** (the L − 30 cutoff only) as the headline validation number, because it copies the test construction exactly.
+
+Compare models with paired differences on the same rows (`metrics.paired_difference`), using the pooled 5-fold score.
+
+**Evidence** (`notebooks/04_validation_design.ipynb`, `results/validation_design/`, run IDs in `results/experiments.csv` under `validation_design/*`):
+
+| scheme | adversarial AUC vs test inputs (all / no positional features) | score bias vs `test_like` | mean SE | fold-to-fold sd | ranking vs `test_like` (Kendall τ) |
+|---|---|---|---|---|---|
+| `all_transitions` (template split) | 0.763 / 0.720 | +0.075 to +0.085 | 0.0053* | 0.009 | 0.87 |
+| `random_any` | 0.786 / 0.757 | +0.074 to +0.091 | 0.0160 | 0.047 | 1.00 |
+| `test_like` | **0.487 / 0.502** | 0 | 0.0159 | 0.029 | 1.00 |
+| `test_like_plus` | 0.551 / **0.503** | −0.001 to +0.007 | **0.0092** | **0.020** | **1.00** (τ between folds 1.00) |
+
+\* Its standard error looks small, but it treats several correlated transitions from the same sequence as independent, so it understates the true uncertainty.
+
+What this says, in plain words:
+- A classifier cannot tell `test_like` prediction points from real test prediction points (AUC 0.487, chance is 0.5). `test_like_plus` only differs in *where* the extra cutoffs sit; drop the positional features and it is indistinguishable too (0.503). The two schemes that score the whole sequence are easy to tell apart from the test (AUC 0.76–0.79), and still are with positional features removed (0.72–0.76), because they include the start-up regime (D2).
+- Those two schemes are pessimistic by about 0.08 nats for every model, and the template split even flips which n-gram context length looks best (order 2 beats order 4 under `all_transitions`, the reverse under `test_like`). That is exactly the kind of tuning decision validation exists for.
+- `test_like_plus` gives the same scores as `test_like` (within 0.007), ranks the six models identically on every fold, and has about 40% lower standard error. Paired comparison makes it sharper still: HGB-history beats the 3-gram by 0.150 nats with a paired SE of 0.004, against an unpaired SE of 0.013.
+
+**Would change if:** the brief or teaching team says the test cut is something else, or a later model shows a ranking disagreement between `test_like` and `test_like_plus` (then select on `test_like` alone and accept the noise).
+
+## D2. Do not fit on targets inside the first 30 events (burn-in)
+
+**Decision.** Training targets come only from positions ≥ 30 (`splits.BURN_IN`); the first 30 events stay in the history as context. Validation never scores there (D1 makes that automatic).
+
+**Evidence** (`notebooks/02_data_audit.ipynb`, section 4a): in the first 30 events RECOVERY is 8.6% of next events against 30.2% afterwards; the next-event mix there sits far from everything after it (JS 0.054 vs 0.001). It is 16% of all training transitions, and every test prefix is at least 90 events long.
+
+**Status:** decided for the pipeline; the size of its effect on validation Log Loss still needs a controlled ablation (with vs without burn-in targets) once the final models exist. Log it as `ablation/burn_in`.
+
+## D3. Drop `telemetry_ch_1`–`_4` and `subsystem`; keep `operator_group` and `shift_code` out of default features
+
+**Decision.** `cleaning.NOISE_SENSORS` and `cleaning.REDUNDANT_COLUMNS` are removed by `Cleaner`; `features.py` does not use `operator_group` or `shift_code`.
+
+**Evidence** (audit sections 2c, 3a, 3b): the four telemetry channels explain < 0.001 of the variance of the current and the next event, and correlate with no other sensor (|ρ| ≤ 0.018). `subsystem` is a deterministic relabelling of `event_type` (Cramér's V = 1.000). `operator_group` and `shift_code` add −0.0002 and −0.0007 nats over the current event.
+
+**Status:** decided; confirm in the report with a feature-group ablation ("adding them back changes validation Log Loss by …").
+
+## D4. Sensor spikes become missing values; no clipping to physical ranges
+
+**Decision.** `Cleaner` sets |robust z| > 6 (train-fitted median/IQR) to missing, forward-fills, keeps an `n_spikes` count, and clips to the training 0.1/99.9 percentiles. Negative `coolant_flow`, `efficiency_estimate` and `acoustic_level` values are kept.
+
+**Evidence** (audit 1d, 2a, 2b): spikes hit 1.18% of rows, 99.6% of them one sensor at a time, at a flat rate across events (1.07–1.24%), so they behave like glitches. The "impossible" negatives behave like signal: negative `coolant_flow` is 45.9% of COOLING_FAULT rows against 2.6% of ROUTINE_CHECK rows.
+
+## D5. Missing values: causal forward-fill with masks, probe fusion, no dropped rows
+
+**Decision.** Per-sensor missing masks, forward-fill inside the sequence, training median only before the first valid reading, fused temperature/vibration probes (nan-mean) plus a probe-disagreement feature.
+
+**Evidence** (audit 1c): 19.5% of rows miss at least one sensor, so dropping rows is not an option; cells drop independently, in runs of at most 4 rows; the two probes of a pair are both missing in only ~300 rows.
+
+## D6. Class imbalance is handled through calibration, not resampling
+
+**Decision.** No over- or under-sampling. Calibrate (temperature scaling fitted on out-of-fold predictions) and report per-class NLL (`metrics.per_class_nll`).
+
+**Evidence** (audit 3d): RECOVERY to CONTROL_ALERT is 29:1. Resampling changes the class priors the model learns, which directly worsens Log Loss.
+
+## D7. Every feature is causal, and every fitted statistic comes from the training fold
+
+**Decision.** Enforced by tests: `tests/test_cleaning.py::test_cleaner_is_causal` and `tests/test_pipeline.py::test_history_features_are_causal` fail if any output for a prefix changes when the future is deleted. `Cleaner.fit` is called on training folds only (see `validation_study.py`).
+
+**Evidence:** the audit found no leakage in the raw data (section 3c); the main risk is in our own code, for example a whole-sequence mean, which is why it is tested rather than promised.
+
+---
+
+## Log of runs behind these decisions
+
+| experiment (in `results/experiments.csv`) | produced by |
+|---|---|
+| `eda/ngram_order_sweep`, `eda/quick_hgb_ablation` | `notebooks/03_eda_deep_dive.ipynb` (rows backfilled from `results/eda/*.csv`) |
+| `validation_design/adversarial`, `validation_design/scores` | `python -m eventflow.validation_study` |

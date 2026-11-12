@@ -6,6 +6,8 @@ So is this data ready to go straight into a model? No. It is tidy on the surface
 
 Scorecard: **1 CRITICAL · 7 HIGH · 6 MEDIUM · 7 LOW · 8 OK**
 
+Decisions taken from this audit, with their evidence, are recorded in [`DECISIONS.md`](DECISIONS.md). On test labels: the brief keeps them for final evaluation only. This audit prints the test label mix next to training mixes purely to describe the data; the validation design itself was chosen with a label-free study (DECISIONS.md, D1).
+
 ---
 
 ## Verdict
@@ -77,7 +79,7 @@ The structure is clean, so nobody needs to repair rows. The problems are all one
 
 Steps 1 to 7 are implemented in [`src/eventflow/splits.py`](src/eventflow/splits.py) (folds, cutoffs, burn-in constant) and [`src/eventflow/cleaning.py`](src/eventflow/cleaning.py) (`Cleaner`), with loaders added to [`src/eventflow/data.py`](src/eventflow/data.py), and they're tested in [`tests/test_cleaning.py`](tests/test_cleaning.py). Steps 8 to 10 belong to the modelling code.
 
-1. **Fix validation before touching a model (blocking).** Five folds split by `sequence_id` (`make_folds`). Score each held-out sequence at prefix = L − 30, plus two extra random cutoffs in 90 to 220 (`make_cutoffs`), which match the test label mix and cut the variance. Select models on the pooled 5-fold Log Loss and compare them with paired differences, because single-fold gaps under about 0.03 are noise. Look at the provided test set once, at the end.
+1. **Fix validation before touching a model (blocking).** Five folds split by `sequence_id` (`make_folds`). Score each held-out sequence at prefix = L − 30, plus two extra random cutoffs in 90 to 220 (`make_cutoffs`), which match the test label mix and cut the variance. Select models on the pooled 5-fold Log Loss and compare them with paired differences, because single-fold gaps under about 0.03 are noise. Look at the provided test set once, at the end. The label-free validation study (`python -m eventflow.validation_study`, `notebooks/04_validation_design.ipynb`) confirms this choice: a classifier cannot tell L − 30 prediction points from real test prediction points (AUC 0.487), while the template's all-transitions split is easy to tell apart (AUC 0.763) and is pessimistic by about 0.08 nats for every model (DECISIONS.md, D1).
 2. **Exclude burn-in targets from the training loss (blocking).** Don't fit on targets at positions below 30 (or down-weight them heavily), but keep those rows as history context. Run an ablation of "with vs without burn-in targets" for the report.
 3. **Neutralise spikes (blocking).** Robust z-scores using medians and IQRs fitted on the training fold only. Above 6, set the value to missing, then forward-fill, keep an `n_spikes` flag, and clip what's left to the training 0.1/99.9 percentiles (`Cleaner`).
 4. **Drop dead and redundant columns (blocking).** Remove `telemetry_ch_1` to `_4` and `subsystem`. Keep `operator_group` and `shift_code` out of the default feature set and bring them back only if an ablation shows a gain.
