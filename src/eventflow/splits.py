@@ -63,3 +63,40 @@ def truncate(df, cutoffs):
         pieces.append(pre)
         labels.append((k, sid, p, s[EVENT].iloc[p]))
     return pd.concat(pieces, ignore_index=True), pd.DataFrame(labels, columns=["cut_id", SEQ_ID, "prefix_len", "next_event"])
+
+
+# ---------------------------------------------------------------------------------------------
+# Validation schemes compared in the validation-design study (python -m eventflow.validation_study)
+SCHEMES = {
+    "all_transitions": "every transition of each held-out sequence (the template notebook's split)",
+    "random_any": "one cutoff per held-out sequence, uniform over the whole sequence",
+    "test_like": "one cutoff per held-out sequence at prefix = L - 30 (how the test set was built)",
+    "test_like_plus": "test_like plus two random cutoffs with prefix in [90, min(220, L-1)]",
+}
+
+
+def prediction_rows(df, val_ids, scheme, seed=2210):
+    """Row indices (into df, sorted by sequence/index) of the LAST OBSERVED event of each validation prefix.
+
+    The target for a prediction row r is the event at r + 1. Only sequences in `val_ids` are used.
+    """
+    rng = np.random.default_rng(seed)
+    s = df[SEQ_ID].to_numpy()
+    starts = np.r_[0, np.flatnonzero(s[1:] != s[:-1]) + 1]
+    lengths = np.diff(np.r_[starts, len(s)])
+    keep = np.isin(s[starts], list(val_ids))
+    out = []
+    for st, L in zip(starts[keep], lengths[keep]):
+        if scheme == "all_transitions":
+            out.append(np.arange(st, st + L - 1))
+        elif scheme == "random_any":
+            out.append([st + rng.integers(0, L - 1)])
+        elif scheme in ("test_like", "test_like_plus"):
+            rows = [st + L - CUT_FROM_END - 1]
+            if scheme == "test_like_plus":
+                hi = min(PREFIX_MAX, L - 1)
+                rows += [st + p - 1 for p in rng.integers(PREFIX_MIN, hi + 1, size=2)]
+            out.append(rows)
+        else:
+            raise ValueError(f"unknown scheme {scheme!r}; choose from {list(SCHEMES)}")
+    return np.concatenate([np.asarray(r, int) for r in out])
