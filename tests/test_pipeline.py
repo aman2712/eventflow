@@ -79,3 +79,20 @@ def test_metrics_match_sklearn_and_pairing():
     d, se = paired_difference(P, P, y)
     assert d == 0 and se == 0
     assert np.allclose(nll(P, y), -np.log(P[np.arange(500), y] / P.sum(1)))
+
+
+def test_hmm_fits_and_predicts_valid_probabilities():
+    from eventflow.models.hmm import DiscreteHMM, pad_sequences
+    ev = SMALL[EVENT].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    s = SMALL[SEQ_ID].to_numpy()
+    starts = np.r_[0, np.flatnonzero(s[1:] != s[:-1]) + 1]
+    lengths = np.diff(np.r_[starts, len(s)])
+    X = pad_sequences(ev, starts, lengths)
+    assert (X[np.arange(len(lengths)), lengths - 1] >= 0).all() and (X == -1).sum() == X.size - lengths.sum()
+    h1 = DiscreteHMM(1, len(CLASSES), n_iter=20).fit(X)
+    h4 = DiscreteHMM(4, len(CLASSES), n_iter=20).fit(X)
+    for h in (h1, h4):
+        assert np.allclose(h.A_.sum(1), 1) and np.allclose(h.B_.sum(1), 1) and np.isclose(h.pi_.sum(), 1)
+    assert h4.train_loglik_ > h1.train_loglik_            # more states fit the training data better
+    ll, cnt = h4.next_event_logloss(X)
+    assert np.isfinite(ll) and cnt > 0
