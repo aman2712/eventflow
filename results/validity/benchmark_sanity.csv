@@ -1,0 +1,4 @@
+baseline,"our validation (L-30, 1,300 held-out systems)","brief (test set, approx.)",difference,difference in 900-row SEs
+uniform,2.6390573296152584,2.64,-0.0009426703847417173,-0.023384767903899793
+previous-event transition table,1.7585148261925494,1.81,-0.05148517380745066,-1.277189630083744
+template-style logistic regression,1.7017112970352173,1.75,-0.048288702964782715,-1.1978949688985903
