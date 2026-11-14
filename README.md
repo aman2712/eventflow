@@ -16,6 +16,24 @@ three CSVs into `data/raw/`. Data is not tracked by git.
 ## Reproducing results
 _TODO: fill in once the pipeline is final._
 
+## Running on the HPC (Slurm)
+Code is edited on your laptop and synced to the cluster; jobs are submitted over ssh with
+`make` targets (`Makefile`, bottom section). They need the university VPN and an ssh host
+alias (default `mbzu-hpc`; override with `HPC=<alias>`), a venv at `~/venvs/eventflow` on the
+cluster (`make setup` inside it) and the data in `~/projects/eventflow/data/raw` (`make hpc-data`).
+
+| command | what it does |
+|---|---|
+| `make hpc-sync` | mirror the code to the cluster (never touches its `data/`, `results/oof/`, `logs/`) and point its git HEAD at your commit, so logged runs carry the right `git_commit` |
+| `make hpc-train CONFIG=configs/x.yaml` | sync, then one cross-validated run (`cluster/train.slurm`) |
+| `make hpc-seeds CONFIG=configs/x.yaml SEEDS="0 1 2"` | the same config with several model seeds (paired: folds never change) |
+| `make hpc-followup` / `make hpc-stage3` | the Stage 3 feature study / every Stage 3 job (DECISIONS.md D9 to D11) |
+| `make hpc-status`, `make hpc-logs JOB=<id>`, `make hpc-cancel JOB=<id>` | watch and manage jobs |
+| `make hpc-pull` | merge runs logged on the cluster into `results/experiments.csv` (`cluster/merge_runs.py`, never overwrites), fetch `results/oof/` and `logs/` |
+
+Student QOS limits seen on `ws-ia`: 2 running jobs, about 64 GB of memory and 24 to 32 CPUs per
+user; extra jobs wait in the queue. Commit before submitting: runs log the commit they ran.
+
 ## Layout
 | Path | Purpose |
 |---|---|
@@ -23,6 +41,7 @@ _TODO: fill in once the pipeline is final._
 | `configs/` | one YAML per experiment/model |
 | `notebooks/` | EDA and analysis figures only; no core logic |
 | `results/experiments.csv` | experiment log (every run appends a row) |
+| `cluster/` | Slurm job scripts and the run-log merge used by `make hpc-*` |
 | `results/predictions/` | final test-set probabilities |
 | `report/` | LaTeX sources and final PDF |
 

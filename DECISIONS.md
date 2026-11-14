@@ -109,6 +109,26 @@ What this says: for a tree model, the next event is driven by the structure of t
 
 **Would change if:** tuning the gradient-boosting model (Stage 3) changes which groups help, or the deep models find value in sensors or timing that the trees cannot use. The sequence inputs (`sequences.py`) therefore keep the sensor and timing channels, so the same question can be asked of the deep models.
 
+## D10. Deep models train on every target (no burn-in); spike handling stays
+
+**Decision.** For the GRU (`models/gru.py`), drop the burn-in rule of D2: train on targets from position 1 (`burn_in: null`). Keep D4's spike handling as the default; it is neither helpful nor harmful for the GRU. D2 stays in force for the gradient-boosting model, where it was within noise either way. Validation is unchanged: it still scores only the test-like cut-offs (D1).
+
+**Evidence** (`python -m eventflow.train --config configs/stage3/gru_*.yaml --seed {0,1,2}`, summarised by `python -m eventflow.deep_ablation` in `results/stage3/deep_cleaning_ablation.csv`; runs `stage3/deep_cleaning*` in `results/experiments.csv`). A network's own training noise is large compared with these effects, so each setting was trained with 3 seeds on the same folds and the same validation rows. Differences are paired against the reference GRU (burn-in 30, spikes set to missing):
+
+| GRU setting | Log Loss (seeds 0 / 1 / 2) | 3-seed ensemble | ensemble vs reference | per-seed mean (sd) |
+|---|---|---|---|---|
+| reference (`gru_base`) | 1.4409 / 1.4424 / 1.4434 | 1.4307 | | |
+| no burn-in (`gru_burn_in_none`) | 1.4362 / 1.4386 / 1.4395 | **1.4265** | **−0.0042 ± 0.0009** | −0.0041 (0.0006) |
+| burn-in 60 (`gru_burn_in_60`) | 1.4447 / 1.4468 / 1.4482 | 1.4345 | +0.0038 ± 0.0009 | +0.0043 (0.0005) |
+| spikes kept (`gru_no_spike_handling`) | 1.4400 / 1.4432 / 1.4427 | 1.4302 | −0.0005 ± 0.0005 | −0.0003 (0.0009) |
+
+What this says:
+- **The burn-in effect is real for the GRU, and it runs the opposite way to D2's worry.** Every seed improves without burn-in and gets worse with a cut at 60. The effect is about 4 paired SEs and about 7 times the seed-to-seed spread, and it is monotone (60 < 30 < none). The network reads position directly (a `position` channel) and carries the start-up regime in its hidden state, so the early targets do not mislead it. They are 16% more training signal, and they teach the recurrent state how a sequence begins, which every test prefix also starts with.
+- **Spike handling makes no measurable difference** (within both the paired SE and the seed spread). The encoder already clips scaled inputs to ±5 (`sequences.CLIP`), which bounds what a spike can do to a gradient. D4 stays, as the safer default and for consistency with the trees.
+- **The GRU is already the strongest model.** A single GRU (about 1.442) beats the tuned-before-Stage-3 gradient-boosting model (1.4916, D8) by about 0.05, and averaging 3 seeds gains another 0.011.
+
+**Would change if:** a larger or attention-based model reacts differently to the start-up regime (repeat the 3-seed comparison), or a test-time check shows early-sequence training hurts prefixes near length 90.
+
 ---
 
 ## Log of runs behind these decisions
