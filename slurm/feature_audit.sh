@@ -6,11 +6,13 @@
 #
 #   sbatch slurm/feature_audit.sh          (from the repo root, with .venv set up)
 #
+# The lab's ws-ia QOS allows 2 running jobs and 24 cores per user, hence 2 tasks x 12 cores.
+#
 #SBATCH --job-name=feature-audit
 #SBATCH --partition=ws-ia
-#SBATCH --array=0-17
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=60G
+#SBATCH --array=0-17%2
+#SBATCH --cpus-per-task=12
+#SBATCH --mem=54G
 #SBATCH --time=12:00:00
 #SBATCH --output=logs/feature_audit_%a.log
 
