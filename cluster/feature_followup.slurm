@@ -4,7 +4,7 @@
 # Submit from the repo root:  sbatch cluster/feature_followup.slurm   (or: make hpc-followup)
 #SBATCH --job-name=followup
 #SBATCH --partition=ws-ia
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=24
 #SBATCH --mem=40G
 #SBATCH --time=23:00:00
 #SBATCH --output=logs/%x_%j.out

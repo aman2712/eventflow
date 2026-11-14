@@ -1,6 +1,6 @@
 """Stage 3 feature follow-up: tune, re-select, try fold-fitted groups, trim (DECISIONS.md D11).
 
-Run:  python -m eventflow.feature_followup          (about 3-6 h on 32 CPU cores)
+Run:  python -m eventflow.feature_followup          (about 3-6 h on 24 CPU cores)
 
 Follows up the D8 feature study, whose caveats were that groups were selected at fixed
 gradient-boosting settings and at group level only. Same validation (5 folds, test_like_plus,
