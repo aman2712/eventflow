@@ -26,14 +26,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
-from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
 from .cleaning import Cleaner
 from .data import EVENT, IDX, SEQ_ID, load_test, load_train
-from .features import CATEGORICAL, GROUPS, build_history_features, columns_for, event_vocabulary
+from .features import build_history_features, columns_for, event_vocabulary
 from .metrics import log_loss, log_loss_se, paired_difference, to_full_proba
+from .models.hgb import make_hgb as hgb
 from .models.ngram import NGramModel, context_matrix
 from .splits import BURN_IN, SCHEMES, make_folds, prediction_rows
 from .tracking import ROOT, log_experiment
@@ -43,13 +43,8 @@ SEED = 2210
 N_FIT = 120_000                # training rows per fold for the boosted models
 MAX_ALL_TRANSITIONS = 60_000   # cap on scored rows for the all_transitions scheme (random subset)
 CODE = "src/eventflow/validation_study.py"
-
-
-def hgb(cols, seed=SEED, max_iter=300):
-    return HistGradientBoostingClassifier(
-        max_iter=max_iter, learning_rate=0.06, max_leaf_nodes=31, min_samples_leaf=80, l2_regularization=1.0,
-        early_stopping=True, validation_fraction=0.1, n_iter_no_change=20, random_state=seed,
-        categorical_features=[c in CATEGORICAL for c in cols])
+# The history groups that existed when this study was run (sensor_hist was later split in two).
+STUDY_GROUPS = ["current", "lags", "counts", "recency", "time", "sensor_change", "sensor_baseline"]
 
 
 def kendall(a, b):
@@ -147,7 +142,7 @@ def main():
         models = {}
         for o in (1, 2, 3, 4):
             models[f"ngram_order{o}"] = ("ngram", NGramModel(o, beta=8.0, n_classes=K).fit(ctx_all[fit_pool], nxt[fit_pool]), None)
-        for name, groups in [("hgb_current_row", ["current"]), ("hgb_history", GROUPS)]:
+        for name, groups in [("hgb_current_row", ["current"]), ("hgb_history", STUDY_GROUPS)]:
             cols = columns_for(X_all, groups)
             m = hgb(cols).fit(Xi(fit_rows)[cols], nxt[fit_rows])
             models[name] = ("hgb", m, cols)

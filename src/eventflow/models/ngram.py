@@ -28,6 +28,13 @@ def context_matrix(events, positions, order):
     return C
 
 
+def ngram_fit_predict(fold, order=3, beta=8.0):
+    """Runner adapter (see evaluate.py). order=0 is the training-prior baseline."""
+    C = context_matrix(fold.ev, fold.pos, order)
+    model = NGramModel(order, beta, len(fold.classes)).fit(C[fold.fit_rows], fold.y_fit)
+    return model.predict_proba(C[fold.val_rows])
+
+
 class NGramModel:
     def __init__(self, order=3, beta=8.0, n_classes=14):
         self.order, self.beta, self.k = int(order), float(beta), int(n_classes)
