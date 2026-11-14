@@ -13,6 +13,21 @@ make setup
 Place `AI2210_EventFlow_Dataset.zip` in the repo root and run `make data`, or unzip the
 three CSVs into `data/raw/`. Data is not tracked by git.
 
+## Frozen preprocessing and features (`pipeline-v1`)
+Preprocessing and features are frozen (DECISIONS.md D12). Build every baseline and model on
+`src/eventflow/pipeline.py` so all scores are comparable:
+
+```python
+from eventflow import pipeline
+from eventflow.evaluate import cross_validate
+
+res = cross_validate(my_fit_predict, pipeline.cv_settings("tree"))  # "deep" for sequence models
+# inside my_fit_predict(fold): X = pipeline.tree_features(fold, rows)
+```
+
+Reference scores on this setup (validation Log Loss): tuned gradient boosting 1.4825
+(`configs/stage3/hgb_tuned_full.yaml`), GRU 3-seed mean 1.4265 (`configs/stage3/gru_burn_in_none.yaml`).
+
 ## Reproducing results
 _TODO: fill in once the pipeline is final._
 

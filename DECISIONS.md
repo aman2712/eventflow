@@ -181,6 +181,28 @@ What this says:
 
 **Would change if:** a blend of the GRU and the tree model needs a different tree feature set (test it by blending), or the GRU is given the history features as extra inputs.
 
+## D12. Preprocessing and features are frozen as `pipeline-v1`; baselines and models build on it
+
+**Decision.** Stop preprocessing and feature work here, and score every baseline and model on one frozen setup, defined in code in `src/eventflow/pipeline.py`:
+
+| part | frozen choice | from |
+|---|---|---|
+| validation | 5 folds by sequence, `test_like_plus` cut-offs | D1 |
+| burn-in | 30 for tree, table, n-gram and linear models; none for sequence models | D2, D10 |
+| cleaning | `Cleaner()` defaults: dead columns dropped, spikes to missing then clipped, causal forward-fill with masks, probe fusion, gap features | D3, D4, D5 |
+| tree features | all ten `features.GROUPS`, 120,000 fit rows per fold | D11 |
+| gradient boosting | learning rate 0.03, up to 1,000 iterations with early stopping, 31 leaves, 80 per leaf, L2 1.0, `max_features` 0.5 | D11 |
+| deep inputs | `sequences.SequenceEncoder` channels | D10 |
+| not used | HMM regimes, stacked 3-gram, trims, the D8 three-group selection, temperature scaling by default | D9, D11 |
+
+`tests/test_frozen_pipeline.py` fails if `pipeline.py` drifts from the configs the evidence came from (`configs/stage3/hgb_tuned_full.yaml`, `configs/stage3/gru_burn_in_none.yaml`).
+
+**Evidence.** Feature work has reached small returns: every Stage 3 change to the tree model moved it by at most 0.009 (D11), while the model family moved the score by 0.056 (GRU vs best tree model). The remaining gains are in models, blending and the rare classes, not in features.
+
+**Status:** frozen on branch `stage3-hpc-experiments`. The configs that produced D8 and the earlier runs are unchanged, so every logged number stays reproducible.
+
+**Would change if:** a baseline or model shows a clear, paired gain from a preprocessing or feature change. Then add `pipeline-v2` as a new entry; never edit v1 in place, so earlier scores remain comparable.
+
 ---
 
 ## Log of runs behind these decisions
