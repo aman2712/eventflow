@@ -2,15 +2,15 @@
 
     python cluster/merge_runs.py <hpc copy of experiments.csv> [results/experiments.csv]
 
-`make hpc-pull` calls this. Rows already in the local log (same timestamp, experiment, model,
-code and score) are skipped; new ones are appended with fresh run_ids, so nothing logged
+`make hpc-pull` calls this. Rows already in the local log (same timestamp, experiment, model, features,
+validation scheme, code, score and notes) are skipped; new ones are appended with fresh run_ids, so nothing logged
 locally or by teammates is ever overwritten.
 """
 import csv
 import sys
 from pathlib import Path
 
-KEY = ("timestamp_utc", "experiment", "model", "code", "val_logloss")
+KEY = ("timestamp_utc", "experiment", "model", "features", "validation", "code", "val_logloss", "notes")
 
 
 def read(path):

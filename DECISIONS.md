@@ -109,6 +109,23 @@ What this says: for a tree model, the next event is driven by the structure of t
 
 **Would change if:** tuning the gradient-boosting model (Stage 3) changes which groups help, or the deep models find value in sensors or timing that the trees cannot use. The sequence inputs (`sequences.py`) therefore keep the sensor and timing channels, so the same question can be asked of the deep models.
 
+## D9. Temperature scaling is implemented and checked, but no current model needs it
+
+**Decision.** D6 named temperature scaling as the fix for class imbalance. It is now implemented (`calibration.py`): the temperature for each fold is fitted on the other folds' out-of-fold predictions, so the calibrated score is honest. `calibrate: true` in a config logs a second, calibrated run (`train.py`). Every model trained so far is already calibrated to within 1%, so calibration changes nothing measurable and is **not** applied by default. Keep checking it on every new model family, and fit it once on all out-of-fold predictions before writing final test probabilities.
+
+**Evidence** (runs with model `*+temperature` and experiment `stage3/calibration` in `results/experiments.csv`; `results/stage3/calibration_hgb.csv`). Differences are paired, calibrated minus raw, on identical rows:
+
+| model | temperature on all OOF | Log Loss raw → calibrated | paired difference |
+|---|---|---|---|
+| 3-gram (`configs/stage3/ngram3_calibrated.yaml`) | 1.014 | 1.6412 → 1.6411 | −0.0001 ± 0.0001 |
+| gradient boosting, D8 | 1.001 | 1.4916 → 1.4916 | +0.0001 ± 0.0000 |
+| gradient boosting, Stage 3 study final | 0.994 | 1.4880 → 1.4881 | +0.0000 ± 0.0001 |
+| GRU, 12 runs (4 settings × 3 seeds) | 0.990 to 1.009 | | −0.0000 to +0.0002 |
+
+What this says: models trained on Log Loss with early stopping on held-out data (the GRU, the gradient boosting), or with a Bayesian back-off (the n-gram), come out calibrated on their own, so a single temperature has nothing to correct. The imbalance cost the EDA found (four rare classes, 11% of the 3-gram's loss) is a lack of signal, not miscalibration, which matches EDA.md section 8.
+
+**Would change if:** a model trained differently (bigger networks without early stopping, ensembles of mismatched models, class-weighted training) shows a temperature away from 1, or the final blend of models does.
+
 ## D10. Deep models train on every target (no burn-in); spike handling stays
 
 **Decision.** For the GRU (`models/gru.py`), drop the burn-in rule of D2: train on targets from position 1 (`burn_in: null`). Keep D4's spike handling as the default; it is neither helpful nor harmful for the GRU. D2 stays in force for the gradient-boosting model, where it was within noise either way. Validation is unchanged: it still scores only the test-like cut-offs (D1).
@@ -129,6 +146,41 @@ What this says:
 
 **Would change if:** a larger or attention-based model reacts differently to the start-up regime (repeat the 3-seed comparison), or a test-time check shows early-sequence training hurts prefixes near length 90.
 
+## D11. Tuned gradient boosting on all ten groups replaces the D8 three-group model; no new groups
+
+**Decision.** The classical model is gradient boosting with the tuned settings (learning rate 0.03, up to 1,000 iterations with early stopping, 31 leaves, 80 samples per leaf, L2 1.0, **half of the features sampled per split**) on **all ten default groups** (`configs/stage3/hgb_tuned_full.yaml`). This supersedes D8's selection of `current`, `counts` and `recency`. The two fold-fitted groups (HMM regimes, stacked 3-gram; `fitted_features.py`) are not used. The GRU of D10 is the stronger model overall; this is the best classical model to compare it with and blend it with.
+
+**Evidence** (`python -m eventflow.feature_followup`, about 3.4 h on 24 cores; tables in `results/stage3/`; runs `stage3/*` in `results/experiments.csv`). Same validation as D8: 5 folds, `test_like_plus`, 120,000 fit rows per fold, paired differences on identical rows.
+
+| Step | Result |
+|---|---|
+| Tuning (12 settings, `tuning.csv`) | One setting won on both sets: −0.0042 ± 0.0011 on the D8 set, −0.0067 ± 0.0011 on the full set. Feature sampling (`max_features 0.5`) was the decisive change; more leaves, much smaller leaves or a high learning rate made things worse. |
+| Leave one group out at tuned settings (`leave_one_out_tuned.csv`) | Now four groups pass the 2-SE bar: `counts` +0.0070, `recency` +0.0063, `current` +0.0023, `sensor_change` +0.0021. Under D8's settings only the first two did. |
+| Backward elimination at tuned settings (`elimination_path_tuned.csv`) | Removed `transitions`, `lags`, `sensor_baseline`, `current`, `decay`, `time`, `sensor_trend` in that order, each costing under 2 SE, and kept `counts recency sensor_change`. |
+| Fold-fitted groups on top (`new_groups.csv`) | HMM regimes −0.0011 ± 0.0011 (not shown to help), stacked 3-gram +0.0021 ± 0.0012 (worse), both +0.0007 ± 0.0013. |
+| Trims inside the kept groups (`trims.csv`) | Capping events-since at 50 costs nothing (+0.0001 ± 0.0008); dropping the last-50 or so-far count windows costs nothing either; dropping the last-5 (+0.0029) or last-20 (+0.0206) window hurts. |
+| Fresh fold seed 2026 (`fresh_check.csv`) | The study's trimmed 3-group model vs D8: −0.0016 ± 0.0016, so the re-selection gain does not clearly reproduce. |
+
+**The final comparison** (`python -m eventflow.stage3_report`, `results/stage3/final_comparison.csv`; each model retrained by `train.py` so its out-of-fold predictions are saved):
+
+| model | Log Loss | vs D8 | vs tuned full set |
+|---|---|---|---|
+| GRU, no burn-in, 3-seed mean (D10) | **1.4265** | −0.0650 ± 0.0029 | −0.0560 ± 0.0027 |
+| GRU, burn-in 30, 3-seed mean | 1.4307 | −0.0609 ± 0.0028 | −0.0518 ± 0.0027 |
+| **gradient boosting, tuned, all 10 groups** | **1.4825** | **−0.0090 ± 0.0016** | |
+| gradient boosting, tuned, re-selected 3 groups | 1.4873 | −0.0043 ± 0.0014 | +0.0048 ± 0.0015 |
+| gradient boosting, D8 | 1.4916 | | +0.0090 ± 0.0016 |
+
+What this says:
+- **Tuning changed which features matter.** With half the features sampled per split, the trees spread their splits over more groups, and sensor and timing groups add a little each. That is the D8 caveat coming true.
+- **Greedy elimination over-pruned.** Each removal looked harmless on its own (under 2 SE), but seven of them together cost 0.0048 ± 0.0015, more than 3 SE. Judged against the tuned full set, the 3-group model is worse. So the rule "remove whatever is not shown to help" is unsafe when many small groups are removed in a row; the Stage 3 study already applies a stricter combined check to its trims (together under 1 SE). Future selections should check the final set against the full set, not only each step.
+- **Hidden regimes and n-gram stacking add nothing the history features don't already carry.** Recency and recent counts already locate the machine's regime, which matches EDA.md section 4 ("for gradient boosting, recency and recent-count features do the same job").
+- **The gap between model families is far larger than any feature choice.** The GRU beats the best tree model by 0.056, about 20 paired SEs. Feature work on the trees moved the score by 0.009.
+
+**Caveats.** The trims were tested on the re-selected set, not the full set. Tuning and selection used the same validation rows; the paired gaps above (5.6 and 3.2 SE) are large enough that the optimism this adds does not change the decision.
+
+**Would change if:** a blend of the GRU and the tree model needs a different tree feature set (test it by blending), or the GRU is given the history features as extra inputs.
+
 ---
 
 ## Log of runs behind these decisions
@@ -142,3 +194,8 @@ What this says:
 | `baseline` | `python -m eventflow.train --config configs/{ngram4,hgb_history}.yaml` |
 | `features/full`, `features/leave_one_out`, `features/add_back`, `features/selected`, `features/fresh_*` | `python -m eventflow.feature_study` |
 | `features/cleaning` | `python -m eventflow.train --config configs/hgb_selected*.yaml` |
+| `stage3/deep_cleaning` (12 GRU runs + their `+temperature` rows) | `python -m eventflow.train --config configs/stage3/gru_*.yaml --seed {0,1,2}` (on the HPC: `make hpc-stage3`) |
+| `stage3/deep_cleaning_ensemble` | `python -m eventflow.deep_ablation` |
+| `stage3/calibration` | `configs/stage3/ngram3_calibrated.yaml` and step 6 of `python -m eventflow.feature_followup` |
+| `stage3/d8_reference`, `stage3/tuned_*`, `stage3/reselected`, `stage3/new_groups`, `stage3/trim`, `stage3/final`, `stage3/fresh_*` | `python -m eventflow.feature_followup` (`make hpc-followup`) |
+| `stage3/hgb_final` | `python -m eventflow.train --config configs/stage3/hgb_{tuned_full,tuned_reselected,d8_reference}.yaml`, compared by `python -m eventflow.stage3_report` |

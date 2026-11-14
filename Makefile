@@ -77,7 +77,7 @@ else
 	@# point the HPC repo's HEAD at this commit so runs log the right git_commit (files stay as synced)
 	@# (the commit is pushed over ssh straight from this laptop: no GitHub login needed on the HPC)
 	@sha=$$(git rev-parse HEAD); dirty=$$(git status --porcelain --untracked-files=no | head -1); \
-	git push -q -f $(HPC):$(HPC_DIR) HEAD:refs/heads/laptop-sync \
+	GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=3" git push -q -f $(HPC):$(HPC_DIR) HEAD:refs/heads/laptop-sync \
 	  && $(REMOTE) "cd $(HPC_DIR) && git reset -q $$sha" \
 	  && echo "HPC git HEAD -> $${sha:0:7}$${dirty:+ (you have uncommitted changes: runs will log $${sha:0:7} but use your working copy)}" \
 	  || echo "warning: could not update the HPC repo's HEAD, so HPC runs will log an older git_commit"
