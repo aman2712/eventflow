@@ -88,7 +88,7 @@ Both directions are within noise. The transient is real, but this model barely r
 
 **Evidence:** the audit found no leakage in the raw data (section 3c); the main risk is in our own code, for example a whole-sequence mean, which is why it is tested rather than promised.
 
-## D8. The classical model uses three feature groups: `current`, `counts`, `recency`
+## D8. The classical model uses three feature groups: `current`, `counts`, `recency` (superseded by D9)
 
 **Decision.** The gradient-boosting model uses only the `current`, `counts` and `recency` groups of `features.py` (101 columns; `configs/hgb_selected.yaml`). The other groups stay in `features.py`, documented, as representations that were tested and not kept.
 
@@ -109,6 +109,29 @@ What this says: for a tree model, the next event is driven by the structure of t
 
 **Would change if:** tuning the gradient-boosting model (Stage 3) changes which groups help, or the deep models find value in sensors or timing that the trees cannot use. The sequence inputs (`sequences.py`) therefore keep the sensor and timing channels, so the same question can be asked of the deep models.
 
+## D9. The classical model uses all ten feature groups, trained on every eligible row
+
+**Decision.** Supersedes D8. The gradient-boosting model uses all ten default groups of `features.py` (218 columns) and trains on every eligible row of the training folds (about 810,000 per fold), not a 120,000-row sample (`configs/hgb_full_all_rows.yaml`).
+
+**Why D8 changed.** The feature study ran on a 120,000-row sample per fold, about 15% of the eligible rows, to keep 60 model fits affordable. An audit retrained both feature sets on all rows (runs `features/data_size` in `results/experiments.csv`). Paired differences on identical validation rows:
+
+| comparison | difference | |
+|---|---|---|
+| selected groups, all rows vs 120,000 rows | −0.0272 ± 0.0018 | more data is by far the largest gain found so far |
+| all ten groups vs selected, both on all rows | **−0.0060 ± 0.0014** | the ten groups win in every fold |
+| the same, on `test_like` rows only | −0.0019 ± 0.0024 | same direction, noisier |
+
+| model (all rows) | `test_like_plus` | `test_like` |
+|---|---|---|
+| selected groups | 1.4644 | 1.4546 |
+| all ten groups | **1.4584** | **1.4526** |
+
+What this says: with a small sample, the trees can only learn the strongest signals (recent counts and time since each event), so the subtler groups (sensors, lags, timing, transitions) look useless. With seven times more rows they pay off. Group-level conclusions drawn on the 120,000-row sample therefore do not carry over, and D8's evidence table is kept only as the record of that first study.
+
+**Status:** decided for the model; the per-group evidence is being redone. Leave-one-group-out on all rows is required before the report can say which groups matter, together with two representations from the EDA that were only tested on the sample (HMM regime probabilities and out-of-fold n-gram probabilities as features; on the sample they changed Log Loss by −0.0004 ± 0.0015 and +0.0013 ± 0.0016). The cleaning ablations behind D2, D3 and D4 also ran on the sample and are repeated on this model.
+
+**Would change if:** the all-rows leave-one-out finds groups that cost more than they add, or Stage 3 tuning changes the picture. Early stopping still decides the number of trees (cap raised to 1,000 for these runs).
+
 ---
 
 ## Log of runs behind these decisions
@@ -122,3 +145,4 @@ What this says: for a tree model, the next event is driven by the structure of t
 | `baseline` | `python -m eventflow.train --config configs/{ngram4,hgb_history}.yaml` |
 | `features/full`, `features/leave_one_out`, `features/add_back`, `features/selected`, `features/fresh_*` | `python -m eventflow.feature_study` |
 | `features/cleaning` | `python -m eventflow.train --config configs/hgb_selected*.yaml` |
+| `features/data_size` | `python -m eventflow.train --config configs/hgb_{selected,full}_all_rows.yaml` |
