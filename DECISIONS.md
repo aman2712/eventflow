@@ -40,7 +40,17 @@ What this says, in plain words:
 
 **Evidence** (`notebooks/02_data_audit.ipynb`, section 4a): in the first 30 events RECOVERY is 8.6% of next events against 30.2% afterwards; the next-event mix there sits far from everything after it (JS 0.054 vs 0.001). It is 16% of all training transitions, and every test prefix is at least 90 events long.
 
-**Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_burn_in.yaml`): also training on burn-in targets gives 1.4928 against 1.4916, a paired difference of +0.0013 ± 0.0020. That is in the expected direction but within noise, so for this model the rule is a safeguard rather than a measurable gain. It is kept because the evidence that those targets come from a different regime is strong, and it costs nothing. Repeat the ablation for the deep models, which see whole sequences and may react more.
+**Revised evidence** (`notebooks/06_eda_validity_checks.ipynb`, section 4): the start-up regime fades out gradually and doesn't end at 30. Comparing the next-event mix in 5-event windows with positions 100–200, it is still 46× the noise level at event 30 and settles around event 65 (200-sample bootstrap over systems: 95% interval 45–70). So 30 is a convenient cut that keeps some of the transient in training. Validation is unaffected, since test prefixes start at 90.
+
+**Status:** decided; 30 stays the default. Controlled ablations on the D8 gradient-boosting model, each a paired difference against cut-off 30 on identical validation rows, with the same number of training rows (120,000):
+
+| burn-in cut-off | validation Log Loss | vs 30 |
+|---|---|---|
+| none (`configs/hgb_selected_no_burn_in.yaml`) | 1.4928 | +0.0013 ± 0.0020 |
+| **30** (`configs/hgb_selected.yaml`) | **1.4916** | |
+| 60 (`configs/hgb_selected_burn_in_60.yaml`) | 1.4927 | +0.0012 ± 0.0020 |
+
+Both directions are within noise. The transient is real, but this model barely reacts to it, because its history features already show that a row is early in its sequence. So the rule is a safeguard rather than a measurable gain for trees. Repeat the 30-vs-60 comparison for the deep models, which read whole sequences from event 0 and may react more.
 
 ## D3. Drop `telemetry_ch_1`–`_4` and `subsystem`; keep `operator_group` and `shift_code` out of default features
 
@@ -48,13 +58,15 @@ What this says, in plain words:
 
 **Evidence** (audit sections 2c, 3a, 3b): the four telemetry channels explain < 0.001 of the variance of the current and the next event, and correlate with no other sensor (|ρ| ≤ 0.018). `subsystem` is a deterministic relabelling of `event_type` (Cramér's V = 1.000). `operator_group` and `shift_code` add −0.0002 and −0.0007 nats over the current event.
 
+**Re-checked** (`06`, section 7): a non-linear model (gradient boosting on levels and one-step changes) gets *worse* with the telemetry channels (+0.012 nats) and with `operator_group`/`shift_code` (+0.006); system-average telemetry doesn't correlate with the event mix (|ρ| ≤ 0.013).
+
 **Status:** decided and confirmed. Adding all six columns back to the full feature set changes validation Log Loss by +0.0005 ± 0.0011, so they do not help (D8).
 
 ## D4. Sensor spikes become missing values; no clipping to physical ranges
 
 **Decision.** `Cleaner` sets |robust z| > 6 (train-fitted median/IQR) to missing, forward-fills, keeps an `n_spikes` count, and clips to the training 0.1/99.9 percentiles. Negative `coolant_flow`, `efficiency_estimate` and `acoustic_level` values are kept.
 
-**Evidence** (audit 1d, 2a, 2b): spikes hit 1.18% of rows, 99.6% of them one sensor at a time, at a flat rate across events (1.07–1.24%), so they behave like glitches. The "impossible" negatives behave like signal: negative `coolant_flow` is 45.9% of COOLING_FAULT rows against 2.6% of ROUTINE_CHECK rows.
+**Evidence** (audit 1d, 2a, 2b): spikes hit 1.18% of rows, 99.6% of them one sensor at a time, at a flat rate across events (1.07–1.24%), so they behave like glitches. The threshold is a sensible floor (`06`, section 8): at 4σ a neighbouring row also spikes 36% of the time (real excursions), at 6σ only 14%, and the single-sensor share stays at 98–99.8% across thresholds 4–10. The "impossible" negatives behave like signal: negative `coolant_flow` is 45.9% of COOLING_FAULT rows against 2.6% of ROUTINE_CHECK rows.
 
 **Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_spike_handling.yaml`): keeping the spikes gives 1.4923 against 1.4916, +0.0007 ± 0.0010, within noise. That is expected, because tree splits are insensitive to a few extreme values and the D8 features barely use sensors. The step matters for the neural networks, where raw spikes would dominate the gradients, so it stays in the pipeline and is ablated again there.
 
@@ -80,7 +92,7 @@ What this says, in plain words:
 
 **Decision.** The gradient-boosting model uses only the `current`, `counts` and `recency` groups of `features.py` (101 columns; `configs/hgb_selected.yaml`). The other groups stay in `features.py`, documented, as representations that were tested and not kept.
 
-**Evidence** (`python -m eventflow.feature_study`, `results/features/`, `notebooks/05_feature_study.ipynb`, runs `features/*` in `results/experiments.csv`). All numbers are 5-fold pooled Log Loss under `test_like_plus`, compared as paired differences on identical rows; "helps" means removing the group costs more than 2 paired standard errors.
+**Evidence** (`python -m eventflow.feature_study`, `results/features/`, `notebooks/07_feature_study.ipynb`, runs `features/*` in `results/experiments.csv`). All numbers are 5-fold pooled Log Loss under `test_like_plus`, compared as paired differences on identical rows; "helps" means removing the group costs more than 2 paired standard errors.
 
 | Step | Result |
 |---|---|
@@ -105,6 +117,8 @@ What this says: for a tree model, the next event is driven by the structure of t
 |---|---|
 | `eda/ngram_order_sweep`, `eda/quick_hgb_ablation` | `notebooks/03_eda_deep_dive.ipynb` (rows backfilled from `results/eda/*.csv`) |
 | `validation_design/adversarial`, `validation_design/scores` | `python -m eventflow.validation_study` |
+| `eda/hmm_states` | `notebooks/05_eda_sequence_dynamics.ipynb` |
+| `eda/benchmark_sanity` (plus the claims register in `results/validity/`) | `notebooks/06_eda_validity_checks.ipynb` |
 | `baseline` | `python -m eventflow.train --config configs/{ngram4,hgb_history}.yaml` |
 | `features/full`, `features/leave_one_out`, `features/add_back`, `features/selected`, `features/fresh_*` | `python -m eventflow.feature_study` |
 | `features/cleaning` | `python -m eventflow.train --config configs/hgb_selected*.yaml` |
