@@ -13,6 +13,7 @@ from .data import EVENT, SEQ_ID
 BURN_IN = 30
 CUT_FROM_END = 30
 PREFIX_MIN, PREFIX_MAX = 90, 220
+SEED = 2210
 
 
 def add_next_event(df):
@@ -22,7 +23,7 @@ def add_next_event(df):
     return out
 
 
-def make_folds(df, n_splits=5, seed=2210):
+def make_folds(df, n_splits=5, seed=SEED):
     """Sequence-level folds (GroupKFold semantics, shuffled). Returns DataFrame[sequence_id, fold]."""
     ids = df[SEQ_ID].drop_duplicates().to_numpy()
     rng = np.random.default_rng(seed)
@@ -32,7 +33,7 @@ def make_folds(df, n_splits=5, seed=2210):
     return pd.DataFrame({SEQ_ID: ids, "fold": fold})
 
 
-def make_cutoffs(df, n_random=2, seed=2210, cut_from_end=CUT_FROM_END, pmin=PREFIX_MIN, pmax=PREFIX_MAX):
+def make_cutoffs(df, n_random=2, seed=SEED, cut_from_end=CUT_FROM_END, pmin=PREFIX_MIN, pmax=PREFIX_MAX):
     """Validation prefix lengths per sequence.
 
     kind == 'test_like'      : prefix = L - 30 (exactly how the test set was built)
@@ -75,7 +76,7 @@ SCHEMES = {
 }
 
 
-def prediction_rows(df, val_ids, scheme, seed=2210):
+def prediction_rows(df, val_ids, scheme, seed=SEED):
     """Row indices (into df, sorted by sequence/index) of the LAST OBSERVED event of each validation prefix.
 
     The target for a prediction row r is the event at r + 1. Only sequences in `val_ids` are used.

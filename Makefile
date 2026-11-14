@@ -1,8 +1,17 @@
 PY ?= python
 
-.PHONY: setup data train evaluate generate report
+.PHONY: setup data test validation-study feature-study train evaluate generate report
 setup:
 	$(PY) -m pip install -r requirements.txt && $(PY) -m pip install -e .
+
+test:
+	$(PY) -m pytest tests -q
+
+validation-study:   ## which validation scheme to select on (DECISIONS.md D1)
+	$(PY) -m eventflow.validation_study
+
+feature-study:      ## which feature groups the classical model keeps (DECISIONS.md D8)
+	$(PY) -m eventflow.feature_study
 
 # unzip the dataset into data/raw (zip is not tracked by git)
 data:

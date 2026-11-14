@@ -19,3 +19,6 @@ report/*.bbl
 report/*.blg
 report/*.synctex.gz
 .DS_Store
+
+# regenerable run outputs
+results/oof/

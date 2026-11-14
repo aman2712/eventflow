@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from eventflow.cleaning import Cleaner  # noqa: E402
 from eventflow.data import EVENT, IDX, SEQ_ID, load_train  # noqa: E402
-from eventflow.features import GROUPS, build_history_features, columns_for, event_vocabulary  # noqa: E402
+from eventflow.features import (AUDIT_DROPPED, GROUPS, SequenceIndex, build_history_features,  # noqa: E402
+                                columns_for, event_vocabulary)
 from eventflow.metrics import log_loss, nll, paired_difference  # noqa: E402
 from eventflow.models.ngram import NGramModel, context_matrix  # noqa: E402
 from eventflow.splits import CUT_FROM_END, SCHEMES, make_folds, prediction_rows  # noqa: E402
@@ -35,9 +36,27 @@ def test_history_features_are_causal():
 
 
 def test_feature_groups_cover_all_columns():
-    X = build_history_features(Cleaner().fit(SMALL).transform(SMALL), CLASSES)
-    assert sum(len(columns_for(X, [g])) for g in GROUPS) == X.shape[1]
-    assert not any("telemetry" in c or "operator_group" in c or "shift_code" in c for c in X.columns)
+    X = build_history_features(Cleaner(drop_noise=False).fit(SMALL).transform(SMALL), CLASSES)
+    assert sum(len(columns_for(X, [g])) for g in GROUPS + [AUDIT_DROPPED]) == X.shape[1]
+    default = columns_for(X, GROUPS)
+    assert not any("telemetry" in c or "operator_group" in c or "shift_code" in c for c in default)
+
+
+def test_decayed_sum_matches_its_recursion():
+    seq = SMALL[SMALL[SEQ_ID].isin(_ids.iloc[:3])].reset_index(drop=True)
+    idx = SequenceIndex(seq)
+    x = np.random.default_rng(0).random(idx.n)
+    expected = np.empty(idx.n)
+    for r in range(idx.n):
+        expected[r] = x[r] + (0.8 * expected[r - 1] if idx.pos[r] > 0 else 0.0)
+    assert np.allclose(idx.decayed_sum(x, 0.8), expected)
+
+
+def test_transition_shares_are_distributions():
+    X = build_history_features(Cleaner().fit(SMALL).transform(SMALL), CLASSES, groups=["transitions"])
+    shares = X[[c for c in X.columns if c != "trans_n"]].to_numpy()
+    seen = X["trans_n"].to_numpy() > 0
+    assert np.allclose(shares[seen].sum(1), 1) and np.isnan(shares[~seen]).all()
 
 
 def test_ngram_returns_distributions_and_beats_prior():

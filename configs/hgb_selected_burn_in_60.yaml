@@ -1,0 +1,7 @@
+experiment: features/cleaning
+model: hgb
+features: selected groups (DECISIONS.md D8)
+params: {groups: [current, counts, recency]}
+max_fit_rows: 120000
+burn_in: 60
+notes: "ablation of D2: start training targets at event 60, where the start-up regime has faded (EDA_VALIDITY)"
