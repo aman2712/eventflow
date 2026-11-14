@@ -1,0 +1,7 @@
+experiment: stage3/hgb_final
+model: hgb
+features: counts recency sensor_change (backward elimination at tuned settings), tuned settings (D11)
+params: {groups: [counts, recency, sensor_change], max_iter: 1000, hgb: {max_features: 0.5, learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}}
+max_fit_rows: 120000
+calibrate: true
+notes: "tuned gradient boosting on the groups kept by backward elimination (results/stage3/elimination_path_tuned.csv)"
