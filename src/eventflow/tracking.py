@@ -4,6 +4,7 @@ Every experiment that informs a decision in the report gets a row here, so any n
 the write-up can be traced back to the code and settings that produced it.
 """
 import csv
+import contextlib
 import datetime as _dt
 import subprocess
 from pathlib import Path
@@ -30,6 +31,29 @@ def log_experiment(experiment, model, features, validation, val_logloss, n_val,
     """Append one experiment row and return its run_id. Creates the file with a header if needed."""
     log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    with _locked(log_path):
+        return _append(log_path, experiment, model, features, validation, val_logloss, n_val,
+                       val_logloss_se, fold_sd, params, code, notes)
+
+
+@contextlib.contextmanager
+def _locked(log_path):
+    """Exclusive lock so parallel jobs (e.g. several Slurm runs) never write the same run_id."""
+    try:
+        import fcntl
+    except ImportError:                       # Windows: no lock, single-process use only
+        yield
+        return
+    with open(log_path.with_suffix(".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError:                       # some network filesystems refuse locks; carry on unlocked
+            pass
+        yield
+
+
+def _append(log_path, experiment, model, features, validation, val_logloss, n_val,
+            val_logloss_se, fold_sd, params, code, notes):
     new = not log_path.exists()
     if new:
         run_id = 1

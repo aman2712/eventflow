@@ -1,0 +1,6 @@
+experiment: stage3/calibration
+model: ngram
+features: last 3 events
+params: {order: 3, beta: 8.0}
+calibrate: true
+notes: "best n-gram order (EDA.md section 9) with cross-fitted temperature scaling (D9)"

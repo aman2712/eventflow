@@ -1,0 +1,7 @@
+experiment: stage3/deep_cleaning
+model: gru
+features: sequence channels (sequences.py) + event and static embeddings
+params: {hidden: 128, layers: 2, max_epochs: 40, patience: 5}
+burn_in: null
+calibrate: true
+notes: "ablation of D2 for the GRU: also train on targets inside the first 30 events"
