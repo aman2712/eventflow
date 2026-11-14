@@ -10,7 +10,7 @@
 #
 #SBATCH --job-name=feature-audit
 #SBATCH --partition=ws-ia
-#SBATCH --array=0-17%2
+#SBATCH --array=0-19%2
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=53G
 #SBATCH --time=12:00:00
@@ -46,6 +46,10 @@ variant() {   # sets NAME, EXPERIMENT, FEATURES and OVERRIDES for array task $1
             OVERRIDES=(--set burn_in=60) ;;
         17) NAME=no_spike_handling; EXPERIMENT=all_rows_cleaning;  FEATURES="all 10 groups, sensor spikes kept"
             OVERRIDES=(--set cleaner.spike_z=.inf) ;;
+        18) NAME=no_transitions_time; EXPERIMENT=all_rows_joint_drop; FEATURES="all groups without transitions and time"
+            OVERRIDES=(--set "params.without=[transitions,time]") ;;
+        19) NAME=no_sensors;    EXPERIMENT=all_rows_joint_drop;    FEATURES="all groups without the three sensor-history groups"
+            OVERRIDES=(--set "params.without=[sensor_change,sensor_baseline,sensor_trend]") ;;
     esac
     fi
 }
