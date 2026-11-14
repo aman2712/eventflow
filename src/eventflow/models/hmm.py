@@ -77,6 +77,11 @@ class DiscreteHMM:
             prev = ll
         return self
 
+    def filtered_states(self, X):
+        """(n, max_len, n_states): P(hidden state at t | events 0..t). Uses no event after t."""
+        alpha, *_ = self._forward(X)
+        return alpha
+
     def next_event_logloss(self, X, min_pos=29):
         """Held-out Log Loss of predicting event t+1 from events 0..t (filtering), for t >= min_pos."""
         N, T = X.shape

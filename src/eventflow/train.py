@@ -1,6 +1,11 @@
 """Cross-validate one model config, log the run and keep its out-of-fold predictions.
 
-    python -m eventflow.train --config configs/<name>.yaml
+    python -m eventflow.train --config configs/<name>.yaml [--set KEY=VALUE ...] [--name NAME]
+
+--set changes one config value for this run (dotted keys reach inside, values are YAML), so
+one base config can serve a family of controlled variants, e.g.
+    --set params.groups=[current,counts] --set burn_in=60 --name hgb_no_lags
+--name names the run's out-of-fold file (default: the config's file name).
 
 Config keys:
   experiment, model (a models.REGISTRY name), features, notes   what the run is, for the log
@@ -9,6 +14,7 @@ Config keys:
   cleaner                                                       arguments of cleaning.Cleaner
 """
 import argparse
+import copy
 import json
 from functools import partial
 from pathlib import Path
@@ -30,9 +36,22 @@ def settings_from(cfg):
     return CVSettings(**chosen, make_cleaner=partial(Cleaner, **cfg.get("cleaner", {})))
 
 
-def run(config_path):
+def apply_overrides(cfg, overrides):
+    """Return a copy of `cfg` with each "dotted.key=yaml value" override applied."""
+    cfg = copy.deepcopy(cfg)
+    for override in overrides:
+        key, _, value = override.partition("=")
+        *parents, leaf = key.split(".")
+        target = cfg
+        for parent in parents:
+            target = target.setdefault(parent, {})
+        target[leaf] = yaml.safe_load(value)
+    return cfg
+
+
+def run(config_path, overrides=(), name=None):
     config_path = Path(config_path)
-    cfg = yaml.safe_load(config_path.read_text())
+    cfg = apply_overrides(yaml.safe_load(config_path.read_text()), overrides)
     settings = settings_from(cfg)
     params = cfg.get("params", {})
     res = cross_validate(partial(REGISTRY[cfg["model"]], **params), settings)
@@ -40,9 +59,10 @@ def run(config_path):
               "cleaner": cfg.get("cleaner", {})}
     run_id = log_experiment(cfg["experiment"], cfg["model"], cfg.get("features", ""), settings.scheme,
                             res.logloss, len(res.y), res.se, res.fold_sd, params=json.dumps(logged),
-                            code=str(config_path), notes=cfg.get("notes", ""))
+                            code=" ".join([str(config_path), *(f"--set {o}" for o in overrides)]),
+                            notes=cfg.get("notes", ""))
     OOF_DIR.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(OOF_DIR / f"{config_path.stem}.npz", P=res.P, y=res.y, rows=res.rows, fold=res.fold)
+    np.savez_compressed(OOF_DIR / f"{name or config_path.stem}.npz", P=res.P, y=res.y, rows=res.rows, fold=res.fold)
     print(f"run {run_id}: {cfg['experiment']} / {cfg['model']}  log loss {res.logloss:.4f} ± {res.se:.4f}"
           f"  (fold sd {res.fold_sd:.4f})")
 
@@ -50,4 +70,7 @@ def run(config_path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True)
-    run(parser.parse_args().config)
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override one config value")
+    parser.add_argument("--name", help="name of the out-of-fold file (default: config file name)")
+    args = parser.parse_args()
+    run(args.config, args.set, args.name)
