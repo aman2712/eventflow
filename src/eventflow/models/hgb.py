@@ -1,8 +1,10 @@
 """Histogram gradient boosting on the hand-built history features (the classical model)."""
 import numpy as np
+import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from ..features import CATEGORICAL, GROUPS, build_history_features, columns_for
+from ..fitted_features import FITTED
 from ..metrics import to_full_proba
 from ..splits import SEED
 
@@ -20,9 +22,17 @@ def fit_predict_columns(X_fit, y_fit, X_val, cols, n_classes, seed=SEED, max_ite
     return to_full_proba(model.predict_proba(X_val[cols]), model.classes_, n_classes)
 
 
-def hgb_fit_predict(fold, groups=GROUPS, max_iter=300, seed=SEED):
-    """Runner adapter (see evaluate.py)."""
-    X = build_history_features(fold.clean, fold.classes, np.r_[fold.fit_rows, fold.val_rows], groups)
+def hgb_fit_predict(fold, groups=GROUPS, without=(), fitted=(), max_iter=300, seed=SEED):
+    """Runner adapter (see evaluate.py).
+
+    groups   features.py groups to use; `without` removes some of them (leave-one-out ablations)
+    fitted   representations from fitted_features.FITTED, learned on this fold's training part
+    """
+    groups = [g for g in groups if g not in without]
+    rows = np.r_[fold.fit_rows, fold.val_rows]
+    X = build_history_features(fold.clean, fold.classes, rows, groups).reset_index(drop=True)
+    extras = [FITTED[name](fold, rows) for name in fitted]
+    cols = columns_for(X, groups) + [c for extra in extras for c in extra.columns]
+    X = pd.concat([X, *extras], axis=1)
     n = len(fold.fit_rows)
-    return fit_predict_columns(X.iloc[:n], fold.y_fit, X.iloc[n:], columns_for(X, groups), len(fold.classes),
-                               seed, max_iter)
+    return fit_predict_columns(X.iloc[:n], fold.y_fit, X.iloc[n:], cols, len(fold.classes), seed, max_iter)

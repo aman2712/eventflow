@@ -22,3 +22,6 @@ report/*.synctex.gz
 
 # regenerable run outputs
 results/oof/
+
+# Slurm job logs
+logs/

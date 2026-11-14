@@ -48,6 +48,7 @@ class Fold:
     classes: list
     ev: np.ndarray          # event code of every row
     pos: np.ndarray         # position of every row inside its sequence
+    in_train: np.ndarray    # True for every row of this fold's training sequences
     fit_rows: np.ndarray
     val_rows: np.ndarray
     y_fit: np.ndarray
@@ -97,7 +98,7 @@ def iter_folds(train, settings=CVSettings()):
             rng = np.random.default_rng(settings.seed + f)
             fit_rows = np.sort(rng.choice(fit_rows, settings.max_fit_rows, replace=False))
         val_rows = prediction_rows(train, val_ids, settings.scheme, seed=settings.seed + f)
-        yield Fold(f, clean, classes, ev, pos, fit_rows, val_rows, nxt[fit_rows], nxt[val_rows])
+        yield Fold(f, clean, classes, ev, pos, ~is_val, fit_rows, val_rows, nxt[fit_rows], nxt[val_rows])
 
 
 def _check_proba(P, fold):
