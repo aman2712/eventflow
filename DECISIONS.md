@@ -40,7 +40,7 @@ What this says, in plain words:
 
 **Evidence** (`notebooks/02_data_audit.ipynb`, section 4a): in the first 30 events RECOVERY is 8.6% of next events against 30.2% afterwards; the next-event mix there sits far from everything after it (JS 0.054 vs 0.001). It is 16% of all training transitions, and every test prefix is at least 90 events long.
 
-**Status:** decided for the pipeline; the size of its effect on validation Log Loss still needs a controlled ablation (with vs without burn-in targets) once the final models exist. Log it as `ablation/burn_in`.
+**Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_burn_in.yaml`): also training on burn-in targets gives 1.4928 against 1.4916, a paired difference of +0.0013 ± 0.0020. That is in the expected direction but within noise, so for this model the rule is a safeguard rather than a measurable gain. It is kept because the evidence that those targets come from a different regime is strong, and it costs nothing. Repeat the ablation for the deep models, which see whole sequences and may react more.
 
 ## D3. Drop `telemetry_ch_1`–`_4` and `subsystem`; keep `operator_group` and `shift_code` out of default features
 
@@ -48,13 +48,15 @@ What this says, in plain words:
 
 **Evidence** (audit sections 2c, 3a, 3b): the four telemetry channels explain < 0.001 of the variance of the current and the next event, and correlate with no other sensor (|ρ| ≤ 0.018). `subsystem` is a deterministic relabelling of `event_type` (Cramér's V = 1.000). `operator_group` and `shift_code` add −0.0002 and −0.0007 nats over the current event.
 
-**Status:** decided; confirm in the report with a feature-group ablation ("adding them back changes validation Log Loss by …").
+**Status:** decided and confirmed. Adding all six columns back to the full feature set changes validation Log Loss by +0.0005 ± 0.0011, so they do not help (D8).
 
 ## D4. Sensor spikes become missing values; no clipping to physical ranges
 
 **Decision.** `Cleaner` sets |robust z| > 6 (train-fitted median/IQR) to missing, forward-fills, keeps an `n_spikes` count, and clips to the training 0.1/99.9 percentiles. Negative `coolant_flow`, `efficiency_estimate` and `acoustic_level` values are kept.
 
 **Evidence** (audit 1d, 2a, 2b): spikes hit 1.18% of rows, 99.6% of them one sensor at a time, at a flat rate across events (1.07–1.24%), so they behave like glitches. The "impossible" negatives behave like signal: negative `coolant_flow` is 45.9% of COOLING_FAULT rows against 2.6% of ROUTINE_CHECK rows.
+
+**Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_spike_handling.yaml`): keeping the spikes gives 1.4923 against 1.4916, +0.0007 ± 0.0010, within noise. That is expected, because tree splits are insensitive to a few extreme values and the D8 features barely use sensors. The step matters for the neural networks, where raw spikes would dominate the gradients, so it stays in the pipeline and is ablated again there.
 
 ## D5. Missing values: causal forward-fill with masks, probe fusion, no dropped rows
 
@@ -74,6 +76,27 @@ What this says, in plain words:
 
 **Evidence:** the audit found no leakage in the raw data (section 3c); the main risk is in our own code, for example a whole-sequence mean, which is why it is tested rather than promised.
 
+## D8. The classical model uses three feature groups: `current`, `counts`, `recency`
+
+**Decision.** The gradient-boosting model uses only the `current`, `counts` and `recency` groups of `features.py` (101 columns; `configs/hgb_selected.yaml`). The other groups stay in `features.py`, documented, as representations that were tested and not kept.
+
+**Evidence** (`python -m eventflow.feature_study`, `results/features/`, `notebooks/05_feature_study.ipynb`, runs `features/*` in `results/experiments.csv`). All numbers are 5-fold pooled Log Loss under `test_like_plus`, compared as paired differences on identical rows; "helps" means removing the group costs more than 2 paired standard errors.
+
+| Step | Result |
+|---|---|
+| Full set, 10 groups, 218 columns | 1.4906 |
+| Leave one group out | only `counts` (+0.0072 ± 0.0015) and `recency` (+0.0048 ± 0.0014) clearly help; every other group is within ±0.0013, below 2 SE |
+| Backward elimination | removed `decay`, `sensor_trend`, `sensor_baseline`, `lags`, `transitions`, `sensor_change`, `time`, in that order; stopped at `current` (+0.0069 ± 0.0016) |
+| Selected set, 3 groups, 101 columns | 1.4916 (full minus selected: within noise) |
+| Fresh fold seed (2026) | selected 1.4930, full 1.4926; difference +0.0004 ± 0.0018, so the selection is not an artefact of one split |
+| Audit-dropped columns added back | +0.0005 ± 0.0011 (no gain), which confirms D3 |
+
+What this says: for a tree model, the next event is driven by the structure of the event history, meaning which events happened recently and how long ago each type last occurred. Fading counts, lags and the machine's own transition habits carry the same information again in another form. Sensor history and timing add nothing measurable on top. These are the "features that did not help" the brief asks the report to discuss.
+
+**Caveats.** Selection was done at group level and at fixed gradient-boosting hyperparameters. `current` was kept as a whole group, so it still contains the current sensor readings.
+
+**Would change if:** tuning the gradient-boosting model (Stage 3) changes which groups help, or the deep models find value in sensors or timing that the trees cannot use. The sequence inputs (`sequences.py`) therefore keep the sensor and timing channels, so the same question can be asked of the deep models.
+
 ---
 
 ## Log of runs behind these decisions
@@ -82,3 +105,6 @@ What this says, in plain words:
 |---|---|
 | `eda/ngram_order_sweep`, `eda/quick_hgb_ablation` | `notebooks/03_eda_deep_dive.ipynb` (rows backfilled from `results/eda/*.csv`) |
 | `validation_design/adversarial`, `validation_design/scores` | `python -m eventflow.validation_study` |
+| `baseline` | `python -m eventflow.train --config configs/{ngram4,hgb_history}.yaml` |
+| `features/full`, `features/leave_one_out`, `features/add_back`, `features/selected`, `features/fresh_*` | `python -m eventflow.feature_study` |
+| `features/cleaning` | `python -m eventflow.train --config configs/hgb_selected*.yaml` |
