@@ -194,12 +194,15 @@ def main():
         _log("trim", best, scorer, f"{name}: delta {d:+.4f} ± {se:.4f} (paired)", tuned, drop, cap)
     trim = pd.DataFrame(trim_rows)
     trim.to_csv(OUT / "trims.csv", index=False)
-    # Simplify only where it is safe: apply each trim that is not shown to hurt, then re-check them together.
+    # Simplify only where it is safe: take every trim not shown to hurt (< 2 SE alone), then keep them
+    # only if together they cost less than 1 paired SE, so small individual costs cannot add up.
     drop = tuple(p for r in trim_rows if r["kept"] for p in r["drop"])
     cap = RECENCY_CAP if any(r["cap"] and r["kept"] for r in trim_rows) else None
     if drop or cap:
         d, se = scorer.compare(best, best, {"params": tuned, "drop": drop, "cap": cap}, {"params": tuned})
-        if d >= SIGNIFICANCE * se:
+        _log("trim", best, scorer, f"all kept trims together: delta {d:+.4f} ± {se:.4f} (paired); "
+                                   f"{'applied' if d < se else 'rejected (>= 1 SE)'}", tuned, drop, cap)
+        if d >= se:
             drop, cap = (), None
     final = {"groups": best, "params": tuned, "drop": list(drop), "recency_cap": cap}
     d, se = scorer.compare(best, D8_SELECTED, {"params": tuned, "drop": drop, "cap": cap}, {"params": D8_PARAMS})
