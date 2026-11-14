@@ -50,7 +50,9 @@ What this says, in plain words:
 | **30** (`configs/hgb_selected.yaml`) | **1.4916** | |
 | 60 (`configs/hgb_selected_burn_in_60.yaml`) | 1.4927 | +0.0012 ± 0.0020 |
 
-Both directions are within noise. The transient is real, but this model barely reacts to it, because its history features already show that a row is early in its sequence. So the rule is a safeguard rather than a measurable gain for trees. Repeat the 30-vs-60 comparison for the deep models, which read whole sequences from event 0 and may react more.
+Both directions are within noise. The transient is real, but this model barely reacts to it, because its history features already show that a row is early in its sequence. So the rule is a safeguard rather than a measurable gain for trees.
+
+**On all rows** (the D10 model, about 810,000 training rows per fold): no burn-in −0.0007 ± 0.0011 (within noise), cut-off 60 **+0.0023 ± 0.0011** (worse, just over 2 SE, because it throws away 30 more training targets per sequence). 30 stays. Repeat the 30-vs-60 comparison for the deep models, which read whole sequences from event 0 and may react more.
 
 ## D3. Drop `telemetry_ch_1`–`_4` and `subsystem`; keep `operator_group` and `shift_code` out of default features
 
@@ -60,7 +62,7 @@ Both directions are within noise. The transient is real, but this model barely r
 
 **Re-checked** (`06`, section 7): a non-linear model (gradient boosting on levels and one-step changes) gets *worse* with the telemetry channels (+0.012 nats) and with `operator_group`/`shift_code` (+0.006); system-average telemetry doesn't correlate with the event mix (|ρ| ≤ 0.013).
 
-**Status:** decided and confirmed. Adding all six columns back to the full feature set changes validation Log Loss by +0.0005 ± 0.0011, so they do not help (D8).
+**Status:** decided and confirmed. Adding all six columns back to the full feature set changes validation Log Loss by +0.0005 ± 0.0011, so they do not help (D8). On all rows the same check gives +0.0001 ± 0.0007 (D10).
 
 ## D4. Sensor spikes become missing values; no clipping to physical ranges
 
@@ -68,7 +70,7 @@ Both directions are within noise. The transient is real, but this model barely r
 
 **Evidence** (audit 1d, 2a, 2b): spikes hit 1.18% of rows, 99.6% of them one sensor at a time, at a flat rate across events (1.07–1.24%), so they behave like glitches. The threshold is a sensible floor (`06`, section 8): at 4σ a neighbouring row also spikes 36% of the time (real excursions), at 6σ only 14%, and the single-sensor share stays at 98–99.8% across thresholds 4–10. The "impossible" negatives behave like signal: negative `coolant_flow` is 45.9% of COOLING_FAULT rows against 2.6% of ROUTINE_CHECK rows.
 
-**Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_spike_handling.yaml`): keeping the spikes gives 1.4923 against 1.4916, +0.0007 ± 0.0010, within noise. That is expected, because tree splits are insensitive to a few extreme values and the D8 features barely use sensors. The step matters for the neural networks, where raw spikes would dominate the gradients, so it stays in the pipeline and is ablated again there.
+**Status:** decided. Controlled ablation on the D8 gradient-boosting model (`configs/hgb_selected_no_spike_handling.yaml`): keeping the spikes gives 1.4923 against 1.4916, +0.0007 ± 0.0010, within noise. That is expected, because tree splits are insensitive to a few extreme values and the D8 features barely use sensors. The step matters for the neural networks, where raw spikes would dominate the gradients, so it stays in the pipeline and is ablated again there. On all rows, where the model also uses the sensor-history groups, keeping the spikes costs +0.0015 ± 0.0008 (1.9 SE, borderline; D10): the same direction, now close to significant.
 
 ## D5. Missing values: causal forward-fill with masks, probe fusion, no dropped rows
 
@@ -109,7 +111,7 @@ What this says: for a tree model, the next event is driven by the structure of t
 
 **Would change if:** tuning the gradient-boosting model (Stage 3) changes which groups help, or the deep models find value in sensors or timing that the trees cannot use. The sequence inputs (`sequences.py`) therefore keep the sensor and timing channels, so the same question can be asked of the deep models.
 
-## D9. The classical model uses all ten feature groups, trained on every eligible row
+## D9. The classical model uses all ten feature groups, trained on every eligible row (groups superseded by D10)
 
 **Decision.** Supersedes D8. The gradient-boosting model uses all ten default groups of `features.py` (218 columns) and trains on every eligible row of the training folds (about 810,000 per fold), not a 120,000-row sample (`configs/hgb_full_all_rows.yaml`).
 
@@ -126,11 +128,37 @@ What this says: for a tree model, the next event is driven by the structure of t
 | selected groups | 1.4644 | 1.4546 |
 | all ten groups | **1.4584** | **1.4526** |
 
-What this says: with a small sample, the trees can only learn the strongest signals (recent counts and time since each event), so the subtler groups (sensors, lags, timing, transitions) look useless. With seven times more rows they pay off. Group-level conclusions drawn on the 120,000-row sample therefore do not carry over, and D8's evidence table is kept only as the record of that first study.
+What this says: with a small sample, the trees can only learn the strongest signals (recent counts and time since each event), so the subtler groups (sensors, lags, decay) look useless. With seven times more rows several of them pay off (D10). Group-level conclusions drawn on the 120,000-row sample therefore do not carry over, and D8's evidence table is kept only as the record of that first study.
 
-**Status:** decided for the model; the per-group evidence is being redone. Leave-one-group-out on all rows is required before the report can say which groups matter, together with two representations from the EDA that were only tested on the sample (HMM regime probabilities and out-of-fold n-gram probabilities as features; on the sample they changed Log Loss by −0.0004 ± 0.0015 and +0.0013 ± 0.0016). The cleaning ablations behind D2, D3 and D4 also ran on the sample and are repeated on this model.
+**Status:** decided. The per-group study and the cleaning ablations were redone on all rows; see D10.
 
-**Would change if:** the all-rows leave-one-out finds groups that cost more than they add, or Stage 3 tuning changes the picture. Early stopping still decides the number of trees (cap raised to 1,000 for these runs).
+## D10. The classical model uses eight feature groups (195 columns): all but `transitions` and `time`
+
+**Decision.** The gradient-boosting model uses `current`, `lags`, `counts`, `decay`, `recency`, `sensor_change`, `sensor_baseline` and `sensor_trend`, trained on all rows (`configs/hgb_stage2.yaml`, the starting point for Stage 3). The HMM regime and n-gram features stay in `fitted_features.py` as representations that were tested and not kept.
+
+**Evidence** (`sbatch slurm/feature_audit.sh` on the HPC, runs `features/all_rows_*` 80–99 in `results/experiments.csv`, `notebooks/07_feature_study.ipynb` section 5). Each variant changes one thing in the full ten-group model (1.4588 on this run); the difference is paired on identical validation rows, and positive means the variant is worse.
+
+| question | variant | difference | |
+|---|---|---|---|
+| leave one out | without `recency` | **+0.0078 ± 0.0011** | helps |
+| | without `counts` | **+0.0057 ± 0.0012** | helps |
+| | without `current` | **+0.0022 ± 0.0010** | helps |
+| | without `sensor_change` | **+0.0020 ± 0.0009** | helps |
+| | without `decay`, `lags`, `sensor_baseline`, `sensor_trend` | +0.0016, +0.0010, +0.0008, +0.0008 (SE 0.0008–0.0010) | small, below 2 SE |
+| | without `transitions`, `time` | −0.0001, −0.0001 | nothing |
+| joint drop | without the three sensor groups | **+0.0043 ± 0.0011** | the sensor groups overlap; together they clearly help |
+| | without `transitions` and `time` | +0.0007 ± 0.0009 | nothing, so both go |
+| added representation | + HMM regime probabilities (22 columns) | −0.0002 ± 0.0010 | nothing |
+| | + out-of-fold 4-gram probabilities (14 columns) | −0.0001 ± 0.0011 | nothing |
+| | + the columns the audit dropped | +0.0001 ± 0.0007 | nothing (D3) |
+| cleaning | no burn-in / burn-in 60 | −0.0007 ± 0.0011 / **+0.0023 ± 0.0011** | 30 stays (D2) |
+| | keep sensor spikes | +0.0015 ± 0.0008 | borderline worse (D4) |
+
+The eight-group model scores 1.4595 against 1.4588 for all ten (run 98), a difference within noise, with 23 fewer columns.
+
+What this says: the next event is driven first by the structure of the history (time since each event type, recent counts, the current event), then by how the sensors are moving. The machine's own transition habits and the clock add nothing the other groups do not already carry, and the HMM and n-gram models know nothing the trees cannot already see. These are the "features that did not help" for the report. Leave-one-out understates groups that overlap, which is why the sensor groups are kept as a block and why the two weak groups were confirmed by dropping them together.
+
+**Would change if:** Stage 3 tuning changes which groups help, or the deep models find value in the transition or timing channels (`sequences.py` keeps them).
 
 ---
 
@@ -146,3 +174,4 @@ What this says: with a small sample, the trees can only learn the strongest sign
 | `features/full`, `features/leave_one_out`, `features/add_back`, `features/selected`, `features/fresh_*` | `python -m eventflow.feature_study` |
 | `features/cleaning` | `python -m eventflow.train --config configs/hgb_selected*.yaml` |
 | `features/data_size` | `python -m eventflow.train --config configs/hgb_{selected,full}_all_rows.yaml` |
+| `features/all_rows_*` | `sbatch slurm/feature_audit.sh` (MBZUAI HPC) |

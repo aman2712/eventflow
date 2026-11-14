@@ -1,5 +1,5 @@
 #!/bin/bash
-# Feature audit on all training rows (DECISIONS.md D9): one Slurm array task per controlled variant
+# Feature audit on all training rows (DECISIONS.md D9, D10): one Slurm array task per controlled variant
 # of configs/hgb_full_all_rows.yaml. Each task logs one row to results/experiments.csv and saves
 # its out-of-fold predictions to results/oof/audit_<name>.npz; notebooks/07_feature_study.ipynb
 # compares them as paired differences against audit_full.
