@@ -1,0 +1,5 @@
+scheme,description,best_model,kendall_tau_vs_test_like,mean_kendall_tau_between_folds,mean_se,mean_fold_sd
+all_transitions,every transition of each held-out sequence (the template notebook's split),hgb_history,0.8666666666666666,0.9199999999999999,0.005271862112140328,0.00894220873668747
+random_any,"one cutoff per held-out sequence, uniform over the whole sequence",hgb_history,0.9999999999999999,0.9466666666666667,0.016003528910063607,0.047438984425117736
+test_like,one cutoff per held-out sequence at prefix = L - 30 (how the test set was built),hgb_history,0.9999999999999999,0.9199999999999999,0.01593289132184056,0.028913347862697947
+test_like_plus,"test_like plus two random cutoffs with prefix in [90, min(220, L-1)]",hgb_history,0.9999999999999999,0.9999999999999998,0.009216154581280894,0.019626475146271468

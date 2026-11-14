@@ -1,0 +1,98 @@
+"""Guards for the modelling building blocks: causal features, valid probabilities, correct validation points.
+
+Run from the repo root with:  python -m pytest tests -q
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from eventflow.cleaning import Cleaner  # noqa: E402
+from eventflow.data import EVENT, IDX, SEQ_ID, load_train  # noqa: E402
+from eventflow.features import GROUPS, build_history_features, columns_for, event_vocabulary  # noqa: E402
+from eventflow.metrics import log_loss, nll, paired_difference  # noqa: E402
+from eventflow.models.ngram import NGramModel, context_matrix  # noqa: E402
+from eventflow.splits import CUT_FROM_END, SCHEMES, make_folds, prediction_rows  # noqa: E402
+
+_train = load_train()
+CLASSES = event_vocabulary(_train)
+_ids = _train[SEQ_ID].drop_duplicates().iloc[:150]
+SMALL = _train[_train[SEQ_ID].isin(_ids)].reset_index(drop=True)
+
+
+def test_history_features_are_causal():
+    """Features at row r must not change when every row after r is deleted."""
+    cl = Cleaner().fit(SMALL)
+    for sid in _ids.iloc[:5]:
+        seq = SMALL[SMALL[SEQ_ID] == sid]
+        full = build_history_features(cl.transform(seq), CLASSES)
+        for p in (40, 97, len(seq) - 31):
+            cut = build_history_features(cl.transform(seq.iloc[:p]), CLASSES)
+            pd.testing.assert_frame_equal(full.iloc[:p].reset_index(drop=True), cut.reset_index(drop=True))
+
+
+def test_feature_groups_cover_all_columns():
+    X = build_history_features(Cleaner().fit(SMALL).transform(SMALL), CLASSES)
+    assert sum(len(columns_for(X, [g])) for g in GROUPS) == X.shape[1]
+    assert not any("telemetry" in c or "operator_group" in c or "shift_code" in c for c in X.columns)
+
+
+def test_ngram_returns_distributions_and_beats_prior():
+    ev = SMALL[EVENT].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    pos = SMALL[IDX].to_numpy()
+    s = SMALL[SEQ_ID].to_numpy()
+    y = np.r_[ev[1:], -1]
+    ok = np.r_[s[1:] == s[:-1], False]
+    C = context_matrix(ev, pos, 3)
+    m3 = NGramModel(3, 8.0, len(CLASSES)).fit(C[ok], y[ok])
+    m0 = NGramModel(0, 8.0, len(CLASSES)).fit(C[ok], y[ok])
+    P3, P0 = m3.predict_proba(C[ok]), m0.predict_proba(C[ok])
+    assert np.allclose(P3.sum(1), 1) and (P3 > 0).all()
+    assert log_loss(P3, y[ok]) < log_loss(P0, y[ok])
+    assert (C[pos == 0][:, :-1] == -1).all()          # no context leaks across sequence starts
+
+
+def test_prediction_rows_match_their_definitions():
+    folds = make_folds(_train)
+    val = set(folds.loc[folds.fold == 0, SEQ_ID])
+    L = _train.groupby(SEQ_ID).size()
+    s = _train[SEQ_ID].to_numpy()
+    pos = _train[IDX].to_numpy()
+    for scheme in SCHEMES:
+        r = prediction_rows(_train, val, scheme)
+        assert set(s[r]) <= val and (s[r] == s[r + 1]).all()        # a next event exists in the same sequence
+        if scheme.startswith("test_like"):
+            assert ((pos[r] + 1) >= 90).all() and ((pos[r] + 1) <= 220).all()
+    r = prediction_rows(_train, val, "test_like")
+    assert (pos[r] + 1 == L.loc[s[r]].to_numpy() - CUT_FROM_END).all()
+
+
+def test_metrics_match_sklearn_and_pairing():
+    from sklearn.metrics import log_loss as sk_log_loss
+    rng = np.random.default_rng(0)
+    P = rng.dirichlet(np.ones(14), size=500)
+    y = rng.integers(0, 14, 500)
+    assert abs(log_loss(P, y) - sk_log_loss(y, P, labels=list(range(14)))) < 1e-9
+    d, se = paired_difference(P, P, y)
+    assert d == 0 and se == 0
+    assert np.allclose(nll(P, y), -np.log(P[np.arange(500), y] / P.sum(1)))
+
+
+def test_hmm_fits_and_predicts_valid_probabilities():
+    from eventflow.models.hmm import DiscreteHMM, pad_sequences
+    ev = SMALL[EVENT].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    s = SMALL[SEQ_ID].to_numpy()
+    starts = np.r_[0, np.flatnonzero(s[1:] != s[:-1]) + 1]
+    lengths = np.diff(np.r_[starts, len(s)])
+    X = pad_sequences(ev, starts, lengths)
+    assert (X[np.arange(len(lengths)), lengths - 1] >= 0).all() and (X == -1).sum() == X.size - lengths.sum()
+    h1 = DiscreteHMM(1, len(CLASSES), n_iter=20).fit(X)
+    h4 = DiscreteHMM(4, len(CLASSES), n_iter=20).fit(X)
+    for h in (h1, h4):
+        assert np.allclose(h.A_.sum(1), 1) and np.allclose(h.B_.sum(1), 1) and np.isclose(h.pi_.sum(), 1)
+    assert h4.train_loglik_ > h1.train_loglik_            # more states fit the training data better
+    ll, cnt = h4.next_event_logloss(X)
+    assert np.isfinite(ll) and cnt > 0

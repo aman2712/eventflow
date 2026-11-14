@@ -1,0 +1,176 @@
+,group,gain_over_current_event
+since_RECO,recency,0.07316443207551937
+tsince_RECO,recency,0.06347647439901571
+frac_RECO_last5,event counts,0.057880374145428126
+frac_RECO_last20,event counts,0.04986252629428245
+since_LOADINCR,recency,0.043118886964875314
+since_COOLFAUL,recency,0.040218437443773736
+tsince_COOLFAUL,recency,0.03972117623669491
+since_COMPREPL,recency,0.03931072091295218
+frac_COOLFAUL_last5,event counts,0.0390992095212801
+since_TEMPWARN,recency,0.038310459545628506
+frac_COOLFAUL_last20,event counts,0.035290394051179064
+tsince_TEMPWARN,recency,0.0351945213938154
+frac_TEMPWARN_last20,event counts,0.033740234751511666
+frac_MAINCHEC_last20,event counts,0.03219874677854606
+since_COOLACTI,recency,0.03216699130394485
+frac_COMPREPL_last20,event counts,0.030606227514292428
+tsince_LOADINCR,recency,0.03007858279123865
+tsince_COMPREPL,recency,0.030070292881432037
+since_VIBRWARN,recency,0.02985377484814622
+tsince_COOLACTI,recency,0.028968486170259267
+vibration_reading_dev_rm20,sensor history,0.028949387050825504
+vibration_reading,sensor current,0.02882650186467317
+coolant_flow_rm5,sensor history,0.028012975534208895
+frac_RECO_last50,event counts,0.027939259109027725
+vibration_probe_b,sensor current,0.027223282239260183
+coolant_flow,sensor current,0.027066300321209935
+vibration_probe_b_dev_rm20,sensor history,0.026959938408994688
+frac_TEMPWARN_last50,event counts,0.026691171581315176
+frac_VIBRWARN_last5,event counts,0.026355312146430387
+tsince_VIBRWARN,recency,0.02617409169522844
+vibration_reading_rm5,sensor history,0.025664965326550604
+vibration_reading_z,sensor history,0.025653266205765135
+efficiency_estimate_rm5,sensor history,0.024446239981785745
+vibration_probe_b_z,sensor history,0.024356106085796636
+vibration_probe_b_rm5,sensor history,0.024212653805343543
+frac_COOLFAUL_last50,event counts,0.02309576498040422
+frac_TEMPWARN_last5,event counts,0.02038998556811422
+frac_LOADINCR_last20,event counts,0.019788419324392015
+frac_COOLACTI_last20,event counts,0.019553237000870194
+run_length_current,event counts,0.0173481561263944
+frac_VIBRWARN_last20,event counts,0.016935815251281072
+since_MAINCHEC,recency,0.016783579944344762
+frac_RECO_sofar,event counts,0.016609747184659795
+coolant_flow_z,sensor history,0.01657674886825955
+tsince_MAINCHEC,recency,0.01578885948451636
+frac_COOLFAUL_sofar,event counts,0.015381626510155177
+efficiency_estimate,sensor current,0.014916052781466904
+temperature_reading_rm5,sensor history,0.014701699464814144
+temperature_reading,sensor current,0.014570306210134554
+frac_COMPREPL_last50,event counts,0.014486337471243615
+frac_COMPREPL_last5,event counts,0.014474513340401396
+frac_COOLACTI_last50,event counts,0.014200414648699144
+temp_probe_b_rm5,sensor history,0.013349415772995643
+frac_TEMPWARN_sofar,event counts,0.013060866755323808
+temp_probe_b,sensor current,0.012716022710929753
+distinct_events_last10,event counts,0.011342784596719335
+coolant_flow_dev_rm20,sensor history,0.010923095540548156
+tsince_EMERSTOP,recency,0.010775858173331265
+frac_MAINCHEC_last5,event counts,0.009919640718331735
+frac_LOADINCR_last50,event counts,0.009862590016704864
+since_EMERSTOP,recency,0.009801891076320901
+frac_COMPREPL_sofar,event counts,0.009176794050588022
+frac_COOLACTI_last5,event counts,0.009148026696841116
+frac_LOADINCR_last5,event counts,0.008429656411018449
+since_LOADDECR,recency,0.008203064869858778
+temperature_reading_z,sensor history,0.008187627440644718
+mean_gap_last10,time,0.008086613876523208
+frac_EMERSTOP_last5,event counts,0.007818055097785104
+efficiency_estimate_z,sensor history,0.007426895961555102
+frac_MAINCHEC_last50,event counts,0.007171540396803344
+load_reading_dev_rm20,sensor history,0.006534388090254861
+frac_VIBRWARN_last50,event counts,0.00650995810017041
+temp_probe_b_z,sensor history,0.006445420359956433
+tsince_LOADDECR,recency,0.00630710080359953
+since_SENSRESE,recency,0.005967979938542145
+load_reading_z,sensor history,0.005949947615366602
+temperature_reading_dev_rm20,sensor history,0.005819381333339146
+load_reading,sensor current,0.00579819340041321
+tsince_SENSRESE,recency,0.005611614345762739
+power_draw,sensor current,0.005592755537482175
+frac_CONTALER_last20,event counts,0.0055491339166300335
+mean_gap_last50,time,0.005260611782741176
+frac_LOADDECR_last20,event counts,0.005147119794579824
+acoustic_level_rm5,sensor history,0.005081744321672632
+since_ROUTCHEC,recency,0.00494365883858805
+tsince_CONTALER,recency,0.004852596522189057
+since_CONTALER,recency,0.004766104238557833
+frac_VIBRWARN_sofar,event counts,0.004751887531824872
+power_draw_rm5,sensor history,0.004664490925549991
+frac_SENSRESE_last20,event counts,0.004558748052744255
+since_PRESWARN,recency,0.0042577253705819995
+temp_probe_b_dev_rm20,sensor history,0.004199901475199441
+frac_ROUTCHEC_last20,event counts,0.004087667578216214
+power_draw_dev_rm20,sensor history,0.003972816016815317
+tsince_ROUTCHEC,recency,0.0038518754175840275
+control_signal_rm5,sensor history,0.0038375939418582306
+pressure_reading_rm5,sensor history,0.0038189695685901803
+frac_EMERSTOP_last20,event counts,0.0037986115694021994
+frac_LOADINCR_sofar,event counts,0.0037047287536127183
+frac_SENSRESE_last50,event counts,0.003665628170637092
+power_draw_z,sensor history,0.0036185636067471716
+tsince_PRESWARN,recency,0.0035043521441358028
+pressure_reading,sensor current,0.0034636676132966393
+efficiency_estimate_dev_rm20,sensor history,0.0033356131132784572
+load_reading_rm5,sensor history,0.0031577166449441307
+frac_CONTALER_last50,event counts,0.0029685650932986807
+frac_LOADDECR_last50,event counts,0.0028972425531872403
+frac_PRESWARN_last20,event counts,0.0028477691644799297
+frac_MAINCHEC_sofar,event counts,0.0027576529962745067
+burst_ratio,time,0.0026320207221999237
+frac_COOLACTI_sofar,event counts,0.0024402350268737383
+frac_ROUTCHEC_last50,event counts,0.002321517058499367
+control_signal,sensor current,0.00217110828051692
+gap_into_current,time,0.0021671114074668374
+frac_EMERSTOP_last50,event counts,0.0018437395540713553
+pressure_reading_z,sensor history,0.0018403431549325333
+frac_SENSRESE_sofar,event counts,0.0014671576582729884
+pressure_reading_dev_rm20,sensor history,0.0012806663543707408
+frac_LOADDECR_sofar,event counts,0.0010678984434511207
+frac_ROUTCHEC_sofar,event counts,0.0010559807100849472
+frac_CONTALER_sofar,event counts,0.00103327703748346
+temperature_reading_delta1,sensor history,0.0009893312635025353
+acoustic_level,sensor current,0.0009389864167166362
+gap / seq-mean-gap-so-far,time,0.0008644433343572011
+frac_PRESWARN_last50,event counts,0.0006985767142120292
+load_reading_delta1,sensor history,0.0006938387042816352
+frac_EMERSTOP_sofar,event counts,0.00036096214305336716
+vibration_reading_delta1,sensor history,0.00035311316352659716
+acoustic_level_z,sensor history,0.00019945510505081643
+elapsed_time,time,0.00010863739891298074
+vibration_probe_b_delta1,sensor history,6.623943335481997e-05
+power_draw_delta1,sensor history,4.5994091970591455e-05
+control_signal_z,sensor history,1.661469295699547e-05
+frac_SENSRESE_last5,event counts,-1.5536428366047517e-07
+frac_CONTALER_last5,event counts,-1.5536428366047517e-07
+frac_LOADDECR_last5,event counts,-1.5536428366047517e-07
+frac_PRESWARN_last5,event counts,-1.5536428366047517e-07
+frac_ROUTCHEC_last5,event counts,-1.5536428366047517e-07
+any_spike,sensor current,-1.5536428366047517e-07
+n_missing_sensors,sensor current,-5.198340486245456e-05
+acoustic_level_dev_rm20,sensor history,-7.995798877447058e-05
+frac_PRESWARN_sofar,event counts,-9.372262794893338e-05
+temp_probe_b_delta1,sensor history,-0.00020290045030191273
+ambient_index_dev_rm20,sensor history,-0.0003192902095308092
+telemetry_ch_4_rm5,sensor history,-0.00042312326292215374
+ambient_index_rm5,sensor history,-0.0004619485896972808
+ambient_index,sensor current,-0.00047729668703522243
+ambient_index_z,sensor history,-0.00047964015590418185
+coolant_flow_delta1,sensor history,-0.0004981116060793767
+control_signal_dev_rm20,sensor history,-0.0006141938929191681
+position,time,-0.0007427144383955753
+telemetry_ch_3_z,sensor history,-0.0008000869601678673
+telemetry_ch_3,sensor current,-0.0008152524936557715
+pressure_reading_delta1,sensor history,-0.0008247329768957812
+telemetry_ch_1_dev_rm20,sensor history,-0.0008431464315021842
+telemetry_ch_4,sensor current,-0.000853525466069982
+telemetry_ch_3_dev_rm20,sensor history,-0.0008805259516722064
+control_signal_delta1,sensor history,-0.0008861214550177632
+telemetry_ch_2_z,sensor history,-0.0008895956331607113
+telemetry_ch_2_dev_rm20,sensor history,-0.0008978637547953916
+telemetry_ch_3_rm5,sensor history,-0.0009429949449488717
+acoustic_level_delta1,sensor history,-0.0009507874659764326
+telemetry_ch_4_z,sensor history,-0.0009533465577598044
+telemetry_ch_1,sensor current,-0.0009562303129759808
+efficiency_estimate_delta1,sensor history,-0.0009860569736257485
+telemetry_ch_4_delta1,sensor history,-0.0009876492744507193
+telemetry_ch_3_delta1,sensor history,-0.0010197869428807405
+telemetry_ch_2_delta1,sensor history,-0.0010260321520649818
+telemetry_ch_2,sensor current,-0.0010456018568907322
+telemetry_ch_1_z,sensor history,-0.0010566301427441527
+telemetry_ch_1_delta1,sensor history,-0.0010975189043238576
+telemetry_ch_4_dev_rm20,sensor history,-0.0011713803277018098
+telemetry_ch_1_rm5,sensor history,-0.0011835816192420356
+ambient_index_delta1,sensor history,-0.0012198488864694212
+telemetry_ch_2_rm5,sensor history,-0.0012568894998399305
