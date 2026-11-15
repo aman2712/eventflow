@@ -92,3 +92,10 @@ def test_overrides_reach_nested_keys_without_touching_the_base():
     assert cfg == {"params": {"groups": ["a", "b"], "without": ["b"]}, "burn_in": None,
                    "cleaner": {"spike_z": float("inf")}}
     assert base == {"params": {"groups": ["a", "b"]}, "burn_in": 30}
+
+
+def test_logistic_regression_beats_uniform_and_returns_full_distributions():
+    groups = ["current", "counts", "recency"]
+    res = cross_validate(lambda fold: REGISTRY["logreg"](fold, groups=groups, C=0.1, max_iter=200), train=SMALL)
+    assert res.P.shape == (len(res.y), K) and np.allclose(res.P.sum(1), 1)
+    assert res.logloss < np.log(K) - 0.3
