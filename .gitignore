@@ -26,3 +26,6 @@ results/oof/
 # HPC job logs (make hpc-logs / hpc-pull)
 logs/
 results/experiments.lock
+
+# Optuna study storage (results/tuning/*_trials.csv is the record)
+results/tuning/*.journal

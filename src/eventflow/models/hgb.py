@@ -50,14 +50,12 @@ def build_features(fold, rows, groups, seed=SEED):
     return X
 
 
-def hgb_fit_predict(fold, groups=GROUPS, without=(), fitted=(), max_iter=300, seed=SEED, hgb=None, drop=(),
-                    recency_cap=None):
-    """Runner adapter (see evaluate.py).
+def history_matrix(fold, groups=GROUPS, without=(), fitted=(), seed=SEED, drop=(), recency_cap=None):
+    """Features of the fold's fit rows then validation rows, and the columns a classical model uses.
 
     groups        features.py groups, and fitted_features.FITTED_GROUPS names, to use
     without       groups to remove (leave-one-out ablations, DECISIONS.md D9 and D10)
     fitted        extra representations from fitted_features.FITTED (the D10 audit)
-    hgb           overrides of HGB_DEFAULTS (tuned settings)
     drop, recency_cap   trims inside the groups (select_columns)
     """
     groups = [g for g in groups if g not in without]
@@ -65,8 +63,14 @@ def hgb_fit_predict(fold, groups=GROUPS, without=(), fitted=(), max_iter=300, se
     X = build_features(fold, rows, groups, seed).reset_index(drop=True)
     cols = select_columns(X, groups, drop, recency_cap)
     extras = [FITTED[name](fold, rows) for name in fitted]
-    X = pd.concat([X, *extras], axis=1)
-    cols += [c for extra in extras for c in extra.columns]
+    return pd.concat([X, *extras], axis=1), cols + [c for extra in extras for c in extra.columns]
+
+
+def hgb_fit_predict(fold, groups=GROUPS, without=(), fitted=(), max_iter=300, seed=SEED, hgb=None, drop=(),
+                    recency_cap=None):
+    """Runner adapter (see evaluate.py). `hgb` overrides HGB_DEFAULTS (tuned settings, D13 and D16);
+    the other arguments choose the features (history_matrix)."""
+    X, cols = history_matrix(fold, groups, without, fitted, seed, drop, recency_cap)
     n = len(fold.fit_rows)
     return fit_predict_columns(X.iloc[:n], fold.y_fit, X.iloc[n:], cols, len(fold.classes), seed, max_iter,
                                **(hgb or {}))
