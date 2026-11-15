@@ -12,6 +12,8 @@ Config keys:
   experiment, model (a models.REGISTRY name), features, notes   what the run is, for the log
   params                                                        arguments of the model's fit_predict
   scheme, burn_in, max_fit_rows                                  evaluate.CVSettings fields
+  fold_seed                                                     evaluate.CVSettings.seed: draws the folds and
+                                                                validation rows (a fresh split, D16)
   cleaner                                                       arguments of cleaning.Cleaner
   calibrate                                                     true: also log a cross-fitted temperature-scaled
                                                                 run (calibration.py, DECISIONS.md D11)
@@ -33,11 +35,11 @@ from .models import REGISTRY
 from .tracking import ROOT, log_experiment
 
 OOF_DIR = ROOT / "results" / "oof"
-SETTINGS_KEYS = ("scheme", "burn_in", "max_fit_rows")
+SETTINGS_KEYS = {"scheme": "scheme", "burn_in": "burn_in", "max_fit_rows": "max_fit_rows", "fold_seed": "seed"}
 
 
 def settings_from(cfg):
-    chosen = {k: cfg[k] for k in SETTINGS_KEYS if k in cfg}
+    chosen = {field: cfg[key] for key, field in SETTINGS_KEYS.items() if key in cfg}
     return CVSettings(**chosen, make_cleaner=partial(Cleaner, **cfg.get("cleaner", {})))
 
 
@@ -65,7 +67,7 @@ def run(config_path, overrides=(), name=None, seed=None):
     params = cfg.get("params", {})
     res = cross_validate(partial(REGISTRY[cfg["model"]], **params), settings)
     logged = {"params": params, "burn_in": settings.burn_in, "max_fit_rows": settings.max_fit_rows,
-              "cleaner": cfg.get("cleaner", {})}
+              "fold_seed": settings.seed, "cleaner": cfg.get("cleaner", {})}
     run_id = log_experiment(cfg["experiment"], cfg["model"], cfg.get("features", ""), settings.scheme,
                             res.logloss, len(res.y), res.se, res.fold_sd, params=json.dumps(logged),
                             code=" ".join([str(config_path), *(f"--set {o}" for o in overrides)]),
