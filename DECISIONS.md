@@ -314,7 +314,7 @@ C = 0.1 and C = 1 are the same (paired difference +0.0000 ± 0.0001), so the swe
 
 **Would change if:** none expected; the model exists for the complexity comparison, not to be the submission.
 
-## D18. The second deep model is a causal Transformer with ALiBi attention, trained exactly like the GRU (in progress)
+## D18. The second deep model is a causal Transformer with ALiBi attention, trained exactly like the GRU
 
 **Decision.** `models/transformer.py`: event, sequence-channel and static embeddings projected to 128 dimensions, then 3 pre-norm blocks with 4 attention heads and a feed-forward width of 256, under a causal mask (about 0.4M weights, similar to the GRU). Order is encoded with **ALiBi**: each head lowers its attention to an event k steps back by slope × k, so it starts out favouring recent events and learns from there. There is no learned position embedding. Training and scoring live in `models/sequence_training.py`, which reproduces the GRU's procedure exactly (`tests/test_transformer.py` checks identical predictions): the same inputs, the same inner early-stopping split, AdamW, gradient clipping, and the same seeds. Settings follow D12 for deep models: no burn-in and a calibration check. The learning rate is 1e-3 (the GRU uses 2e-3). The configuration is `configs/stage4/transformer.yaml`, run with 3 seeds by `slurm/sequence_model.sh`.
 
@@ -329,7 +329,22 @@ C = 0.1 and C = 1 are the same (paired difference +0.0000 ± 0.0001), so the swe
 
 What this says: on small data a Transformer needs a bias towards recent events, which a GRU has built in. That matches the EDA's finding that useful memory fades with distance (EDA.md section 4). The remaining gap on 530 training sequences is expected to shrink with the full data, which is about 8 times larger.
 
-**Would change if:** the full-data runs leave the Transformer clearly behind the GRU. Then tune it (learning rate, depth, dropout) before concluding anything about attention versus recurrence. Also repeat D12's burn-in comparison, as D12 itself asks for attention models.
+**Full-data result** (all rows, the five tuning folds, 3 seeds each, both on the HPC GPU; runs 162–167 for the Transformer, 168–173 for the GRU, rerun with `configs/stage4/gru.yaml`). Paired on identical rows, SE across folds:
+
+| comparison | difference | folds better |
+|---|---|---|
+| Transformer − GRU, seed by seed | +0.0236, +0.0217, +0.0191 (each ± 0.003–0.004) | 0 of 5 for every seed |
+| Transformer − GRU, 3-seed averages (1.4489 vs 1.4265) | **+0.0224 ± 0.0025** | 0 of 5 |
+| GRU 3-seed average − tuned trees (D16, 1.4547) | −0.0282 ± 0.0021 | 5 of 5 |
+| Transformer 3-seed average − tuned trees | −0.0058 ± 0.0022 | 4 of 5 |
+
+The GRU rerun on the GPU reproduces D12's 3-seed score exactly (1.4265), so the two lines of work agree. Temperature scaling changes neither model by more than 0.0002 (T between 0.995 and 1.022), confirming D11's finding that the deep models are already calibrated. Averaging seeds matters more for the Transformer (−0.011 against a single seed) than for the GRU.
+
+Exploratory blends, with weights chosen on these same folds and so slightly optimistic: 0.8 GRU + 0.2 Transformer gains only −0.0009 ± 0.0007 over the GRU alone, while 0.8 GRU + 0.2 tuned trees gains −0.0029 ± 0.0005 (5 of 5 folds). The Transformer mostly repeats what the GRU knows; the trees add something different.
+
+**Decision.** The GRU stays the main deep model. The Transformer is kept as the attention-based comparison: it beats the tuned trees but trails the GRU by 0.022 on the full data. The gap shrank from 0.032 on the sample, but not enough to close. The architectures were compared at near-default settings: the GRU's come from D12, and the Transformer's learning rate is the only one checked.
+
+**Would change if:** a small Transformer sweep (learning rate, depth, dropout; about 3 minutes per seed on the GPU) closes most of the gap, or D12's burn-in comparison, which D12 asks for attention models, favours a burn-in. A blend of the GRU with the trees should be tested with weights chosen on held-out folds (the ensemble stage).
 
 ---
 
