@@ -1,0 +1,8 @@
+experiment: models/hgb
+model: hgb
+features: eight history groups (DECISIONS.md D10), tuned settings (D16)
+params:
+  groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend]
+  max_iter: 1000
+  hgb: {learning_rate: 0.032953267537339175, max_leaf_nodes: 33, min_samples_leaf: 246, l2_regularization: 9.743746010455173, max_features: 0.5213709966610582}
+notes: "the tuned classical model at the end of Stage 3 (results/tuning/hgb_stage2_best.json); same model as run 160"
