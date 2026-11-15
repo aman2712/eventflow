@@ -289,6 +289,23 @@ What this says:
 
 **Method.** `models/logreg.py`: categorical columns one-hot encoded; numeric columns mapped to a normal distribution by their training quantiles; missing values set to 0 with an indicator column each. Everything is fitted on training rows only. The model is multinomial with an L2 penalty and is fitted until it converges (up to 3,000 L-BFGS steps). `slurm/logreg.sh` sweeps C = 0.001, 0.01, 0.1, 1 on the eight D10 groups. On a 400-sequence sample, C = 0.01 did best, scoring 1.491 against 1.467 for the trees.
 
+## D18. The second deep model is a causal Transformer with ALiBi attention, trained exactly like the GRU (in progress)
+
+**Decision.** `models/transformer.py`: event, sequence-channel and static embeddings projected to 128 dimensions, then 3 pre-norm blocks with 4 attention heads and a feed-forward width of 256, under a causal mask (about 0.4M weights, similar to the GRU). Order is encoded with **ALiBi**: each head lowers its attention to an event k steps back by slope × k, so it starts out favouring recent events and learns from there. There is no learned position embedding. Training and scoring live in `models/sequence_training.py`, which reproduces the GRU's procedure exactly (`tests/test_transformer.py` checks identical predictions): the same inputs, the same inner early-stopping split, AdamW, gradient clipping, and the same seeds. Settings follow D12 for deep models: no burn-in and a calibration check. The learning rate is 1e-3 (the GRU uses 2e-3). The configuration is `configs/stage4/transformer.yaml`, run with 3 seeds by `slurm/transformer.sh`.
+
+**Why these choices** (an 800-sequence sample, 3 folds; development checks, not logged runs):
+
+| version | held-out result | what it showed |
+|---|---|---|
+| learned position embedding | 1.666 Log Loss, against 1.511 for the GRU | it memorised: training loss kept falling while held-out loss stalled at 1.71 |
+| same, position embedding removed | held-out loss 1.64 after 25 epochs (GRU 1.57) | most of the memorising came from the 250 learned position vectors |
+| ALiBi, `nn.TransformerEncoderLayer` | held-out loss 2.16 from the first epochs | a bug, not the model: PyTorch's inference fast path mishandles a per-head mask, so evaluation computed a different function from training (max difference 1.54 with dropout off) |
+| **ALiBi, block written out (final)** | **1.542 Log Loss, +0.032 ± 0.008 against the GRU** | trains and evaluates consistently. `tests/test_transformer.py` now fails if training and evaluation modes ever disagree |
+
+What this says: on small data a Transformer needs a bias towards recent events, which a GRU has built in. That matches the EDA's finding that useful memory fades with distance (EDA.md section 4). The remaining gap on 530 training sequences is expected to shrink with the full data, which is about 8 times larger.
+
+**Would change if:** the full-data runs leave the Transformer clearly behind the GRU. Then tune it (learning rate, depth, dropout) before concluding anything about attention versus recurrence. Also repeat D12's burn-in comparison, as D12 itself asks for attention models.
+
 ---
 
 ## Log of runs behind these decisions
@@ -311,3 +328,4 @@ What this says:
 | `stage3/hgb_final` | `python -m eventflow.train --config configs/stage3/hgb_{tuned_full,tuned_reselected,d8_reference}.yaml`, compared by `python -m eventflow.stage3_report` |
 | `tuning/confirm` (search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
 | `models/logreg` | `sbatch slurm/logreg.sh` |
+| `models/transformer` | `sbatch slurm/transformer.sh` (3 seeds) |
