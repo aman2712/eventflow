@@ -1,5 +1,5 @@
 experiment: models/logreg
 model: logreg
 features: eight history groups (DECISIONS.md D10), one-hot and quantile-normalised
-params: {groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend], C: 1.0, max_iter: 3000}
+params: {groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend], C: 0.1, max_iter: 3000}
 notes: "the simple classical model: same inputs as the gradient-boosting model, linear in them (DECISIONS.md D17)"

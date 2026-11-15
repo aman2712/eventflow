@@ -269,25 +269,50 @@ What this says:
 
 **Where they differ: training rows.** D13's tree scores (1.4825 for the tuned ten groups) are on a 120,000-row sample per fold. On all rows the untuned ten-group model already scores 1.4588, and D9 measured the gain from all rows directly: −0.0272 ± 0.0018 on identical rows. So `pipeline-v1`'s "120,000 fit rows per fold" for the tree model is superseded, and the tree-vs-GRU gap in D13 (0.056) overstates the real gap. Against the all-rows trees it is roughly 0.03 (1.4265 for the 3-seed GRU), to be measured paired once both are retrained on the merged code.
 
-**Decision.** `pipeline-v2` (D14's rule: a new version, v1 stays reproducible) uses every training row for the tree model, with the D10 groups and the tuned settings that the all-rows confirmation (D16) supports. Its other choices are v1's: validation, cleaning, no burn-in for sequence models, no temperature scaling by default. Until D16 is confirmed, `pipeline.py` stays at v1 in code.
+**Decision.** `pipeline-v2` (D14's rule: a new version, v1 stays reproducible) uses every training row for the tree model, with the D10 groups and the tuned settings that the all-rows confirmation (D16) supports. Its other choices are v1's: validation, cleaning, no burn-in for sequence models, no temperature scaling by default. D16 is now confirmed (`configs/hgb_stage3.yaml`); `pipeline.py` stays at v1 in code until v2 is written.
 
 **Status:** proposed in the merge; agree in review.
 
-## D16. Tune the gradient-boosting model with Optuna on the project's validation folds (in progress)
+## D16. Tune the gradient-boosting model with Optuna on the project's validation folds
 
 **Method.** `python -m eventflow.tune` (`slurm/tune_hgb.sh`, two workers sharing one study) searches the five settings in `tune.STAGE2_SETTINGS` (`models/hgb.HGB_DEFAULTS` plus `max_features`): learning rate 0.03–0.2, leaves per tree 15–255, minimum rows per leaf 20–2,000, L2 regularisation 0.001–30, and the share of features each split may consider 0.2–1.0. It runs 60 trials of TPE sampling (the first 10 random), and the first trial is the Stage 2 settings. Each trial is scored exactly as `train.py` scores a config (`tests/test_tuning.py` checks this): the same five folds, all rows, and pooled out-of-fold Log Loss. A median pruner stops a clearly worse setting after its second fold.
 
 **How the winner is judged.** The search picks its best trial on the same folds it reports, so that score is optimistic. `slurm/confirm_tuning.sh` re-scores the tuned and the Stage 2 settings with `train.py` on the tuning folds and on folds drawn with a fresh seed (`fold_seed: 2026`), each pair compared on identical rows. The tuned settings are adopted only if they also win on the fresh folds.
 
-**Search result** (`results/tuning/hgb_stage2_trials.csv` once copied back). The search was stopped by hand after 32 finished trials (2 pruned): the best setting was found at trial 17 and none of the 14 trials after it came within 0.0001 of improving on it. Best: learning rate 0.033, 33 leaves, at least 246 rows per leaf, L2 9.7, `max_features` 0.52, scoring 1.4547 against 1.4595 for the Stage 2 settings (trial 0, which reproduces run 98 exactly). Trees per fold stayed at 584–840, under the 1,000 cap. The learning rate sits near the bottom of its range (0.03). The setting agrees with D13's independent search on the sample (learning rate 0.03, `max_features` 0.5). Confirmation runs are pending.
+**Search result** (`results/tuning/hgb_stage2_trials.csv`, best setting in `hgb_stage2_best.json`). The search was stopped by hand after 32 finished trials (2 pruned): the best setting was found at trial 17 and none of the 14 trials after it came within 0.0001 of improving on it. Best: learning rate 0.033, 33 leaves, at least 246 rows per leaf, L2 9.7, `max_features` 0.52, scoring 1.4547 against 1.4595 for the Stage 2 settings (trial 0, which reproduces run 98 exactly). Trees per fold stayed at 584–840, under the 1,000 cap. The learning rate sits near the bottom of its range (0.03). The setting agrees with D13's independent search on the sample (learning rate 0.03, `max_features` 0.5).
+
+**Confirmation** (runs 158–161, paired on identical rows, SE across the five folds):
+
+| folds | Stage 2 settings | tuned settings | tuned − Stage 2 |
+|---|---|---|---|
+| the tuning folds | 1.4595 (run 158) | 1.4547 (run 160) | −0.0048 ± 0.0010, better in 5 of 5 folds |
+| fresh folds (`fold_seed: 2026`) | 1.4607 (run 159) | 1.4565 (run 161) | −0.0043 ± 0.0009, better in 5 of 5 folds |
+
+The gain holds on folds the search never saw and is barely smaller there, so it is not an artefact of choosing on the same folds.
+
+**Decision.** Adopt the tuned settings: `configs/hgb_stage3.yaml` is the tuned classical model (the same model as run 160). The gain is small (0.3%), as expected when the Stage 2 settings were already reasonable; the lower learning rate with more, more strongly regularised trees and feature sampling at each split account for it.
+
+**Would change if:** a later feature or data change moves the model enough that the search should be repeated (`python -m eventflow.tune --config <new config> --study <name>`).
 
 **Note on the logged commands.** The search and the confirmation runs were launched before the merge of D15, when the tuned settings were passed as `params.hyper` and the fold seed as `seed`. The merged code calls them `params.hgb` and `fold_seed`, so their logged `code` fields show the old names.
 
-## D17. A logistic regression on the same features as the simple classical model (in progress)
+## D17. A logistic regression on the same features as the simple classical model
 
 **Why.** The brief asks for models spanning a range of complexity. A linear model on exactly the gradient-boosting model's inputs separates what the features carry from what the trees add by combining them. It also gives a direct comparison with the brief's template logistic regression (about 1.75 on the test set).
 
 **Method.** `models/logreg.py`: categorical columns one-hot encoded; numeric columns mapped to a normal distribution by their training quantiles; missing values set to 0 with an indicator column each. Everything is fitted on training rows only. The model is multinomial with an L2 penalty and is fitted until it converges (up to 3,000 L-BFGS steps). `slurm/logreg.sh` sweeps C = 0.001, 0.01, 0.1, 1 on the eight D10 groups. On a 400-sequence sample, C = 0.01 did best, scoring 1.491 against 1.467 for the trees.
+
+**Result** (all rows, the five tuning folds; runs 154–157). Every fit converged.
+
+| C | 0.001 | 0.01 | 0.1 | 1 |
+|---|---|---|---|---|
+| Log Loss | 1.5283 | 1.5222 | **1.5201** | 1.5202 |
+
+C = 0.1 and C = 1 are the same (paired difference +0.0000 ± 0.0001), so the sweep has reached its plateau. Against the tuned trees (run 160), the best logistic regression is worse by **0.0654 ± 0.0017**, in every fold.
+
+**Decision.** Keep the logistic regression at C = 0.1 (`configs/logreg_stage2.yaml`) as the simple classical model. The two models read the same 195 columns, so the 0.065 gap is what the trees gain from combining features (interactions and thresholds), while the logistic regression's lead over the brief's template (about 1.75 on the test set) is mostly what the features carry.
+
+**Would change if:** none expected; the model exists for the complexity comparison, not to be the submission.
 
 ---
 
@@ -309,5 +334,5 @@ What this says:
 | `stage3/calibration` | `configs/stage3/ngram3_calibrated.yaml` and step 6 of `python -m eventflow.feature_followup` |
 | `stage3/d8_reference`, `stage3/tuned_*`, `stage3/reselected`, `stage3/new_groups`, `stage3/trim`, `stage3/final`, `stage3/fresh_*` | `python -m eventflow.feature_followup` (`make hpc-followup`) |
 | `stage3/hgb_final` | `python -m eventflow.train --config configs/stage3/hgb_{tuned_full,tuned_reselected,d8_reference}.yaml`, compared by `python -m eventflow.stage3_report` |
-| `tuning/confirm` (search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
-| `models/logreg` | `sbatch slurm/logreg.sh` |
+| `tuning/confirm` (runs 158–161; search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
+| `models/logreg` (runs 154–157) | `sbatch slurm/logreg.sh` |
