@@ -23,5 +23,6 @@ report/*.synctex.gz
 # regenerable run outputs
 results/oof/
 
-# Slurm job logs
+# HPC job logs (make hpc-logs / hpc-pull)
 logs/
+results/experiments.lock

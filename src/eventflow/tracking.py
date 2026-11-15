@@ -4,8 +4,8 @@ Every experiment that informs a decision in the report gets a row here, so any n
 the write-up can be traced back to the code and settings that produced it.
 """
 import csv
+import contextlib
 import datetime as _dt
-import fcntl
 import subprocess
 from pathlib import Path
 
@@ -28,31 +28,51 @@ def _git_commit():
 
 def log_experiment(experiment, model, features, validation, val_logloss, n_val,
                    val_logloss_se="", fold_sd="", params="", code="", notes="", log_path=LOG_PATH):
-    """Append one experiment row and return its run_id. Creates the file with a header if needed.
-
-    The file is locked while the run_id is chosen and the row written, so jobs running in parallel
-    (e.g. a Slurm array) never get the same run_id.
-    """
-    row = {
-        "timestamp_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
-        "git_commit": _git_commit(), "experiment": experiment, "model": model, "features": features,
-        "validation": validation, "n_val": n_val, "val_logloss": _rounded(val_logloss),
-        "val_logloss_se": _rounded(val_logloss_se), "fold_sd": _rounded(fold_sd),
-        "params": params, "code": code, "notes": notes,
-    }
+    """Append one experiment row and return its run_id. Creates the file with a header if needed."""
     log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(log_path, "a+", newline="") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)                         # released when the file closes
-        fh.seek(0)
-        rows_so_far = sum(1 for _ in csv.reader(fh))           # header counts as row 0
-        writer = csv.DictWriter(fh, fieldnames=FIELDS)
-        if rows_so_far == 0:
-            writer.writeheader()
-        row["run_id"] = max(rows_so_far, 1)
-        writer.writerow(row)
-    return row["run_id"]
+    with _locked(log_path):
+        return _append(log_path, experiment, model, features, validation, val_logloss, n_val,
+                       val_logloss_se, fold_sd, params, code, notes)
 
 
-def _rounded(value):
-    return round(float(value), 5) if value != "" else ""
+@contextlib.contextmanager
+def _locked(log_path):
+    """Exclusive lock so parallel jobs (e.g. several Slurm runs) never write the same run_id."""
+    try:
+        import fcntl
+    except ImportError:                       # Windows: no lock, single-process use only
+        yield
+        return
+    with open(log_path.with_suffix(".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError:                       # some network filesystems refuse locks; carry on unlocked
+            pass
+        yield
+
+
+def _append(log_path, experiment, model, features, validation, val_logloss, n_val,
+            val_logloss_se, fold_sd, params, code, notes):
+    new = not log_path.exists()
+    if new:
+        run_id = 1
+    else:
+        with open(log_path, newline="") as fh:
+            run_id = sum(1 for _ in csv.reader(fh))          # header counts as row 0
+    row = {
+        "run_id": run_id,
+        "timestamp_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        "git_commit": _git_commit(), "experiment": experiment, "model": model, "features": features,
+        "validation": validation, "n_val": n_val,
+        "val_logloss": round(float(val_logloss), 5) if val_logloss != "" else "",
+        "val_logloss_se": round(float(val_logloss_se), 5) if val_logloss_se != "" else "",
+        "fold_sd": round(float(fold_sd), 5) if fold_sd != "" else "",
+        "params": params, "code": code, "notes": notes,
+    }
+    with open(log_path, "a", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow(row)
+    return run_id
