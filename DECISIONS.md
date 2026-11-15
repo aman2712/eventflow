@@ -316,7 +316,7 @@ C = 0.1 and C = 1 are the same (paired difference +0.0000 ± 0.0001), so the swe
 
 ## D18. The second deep model is a causal Transformer with ALiBi attention, trained exactly like the GRU (in progress)
 
-**Decision.** `models/transformer.py`: event, sequence-channel and static embeddings projected to 128 dimensions, then 3 pre-norm blocks with 4 attention heads and a feed-forward width of 256, under a causal mask (about 0.4M weights, similar to the GRU). Order is encoded with **ALiBi**: each head lowers its attention to an event k steps back by slope × k, so it starts out favouring recent events and learns from there. There is no learned position embedding. Training and scoring live in `models/sequence_training.py`, which reproduces the GRU's procedure exactly (`tests/test_transformer.py` checks identical predictions): the same inputs, the same inner early-stopping split, AdamW, gradient clipping, and the same seeds. Settings follow D12 for deep models: no burn-in and a calibration check. The learning rate is 1e-3 (the GRU uses 2e-3). The configuration is `configs/stage4/transformer.yaml`, run with 3 seeds by `slurm/transformer.sh`.
+**Decision.** `models/transformer.py`: event, sequence-channel and static embeddings projected to 128 dimensions, then 3 pre-norm blocks with 4 attention heads and a feed-forward width of 256, under a causal mask (about 0.4M weights, similar to the GRU). Order is encoded with **ALiBi**: each head lowers its attention to an event k steps back by slope × k, so it starts out favouring recent events and learns from there. There is no learned position embedding. Training and scoring live in `models/sequence_training.py`, which reproduces the GRU's procedure exactly (`tests/test_transformer.py` checks identical predictions): the same inputs, the same inner early-stopping split, AdamW, gradient clipping, and the same seeds. Settings follow D12 for deep models: no burn-in and a calibration check. The learning rate is 1e-3 (the GRU uses 2e-3). The configuration is `configs/stage4/transformer.yaml`, run with 3 seeds by `slurm/sequence_model.sh`.
 
 **Why these choices** (an 800-sequence sample, 3 folds; development checks, not logged runs):
 
@@ -353,4 +353,4 @@ What this says: on small data a Transformer needs a bias towards recent events, 
 | `stage3/hgb_final` | `python -m eventflow.train --config configs/stage3/hgb_{tuned_full,tuned_reselected,d8_reference}.yaml`, compared by `python -m eventflow.stage3_report` |
 | `tuning/confirm` (runs 158–161; search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
 | `models/logreg` (runs 154–157) | `sbatch slurm/logreg.sh` |
-| `models/transformer` | `sbatch slurm/transformer.sh` (3 seeds) |
+| `models/transformer`, `models/gru` | `sbatch -J <name> slurm/sequence_model.sh configs/stage4/<name>.yaml` (3 seeds each) |
