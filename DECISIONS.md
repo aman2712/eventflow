@@ -299,7 +299,7 @@ What this says:
 
 **Decision.** The GRU setting is `configs/compare/gru_tuned_256x3_e40.yaml` (about 1.0 M parameters, no burn-in). It is the best model so far: 0.0336 +- 0.0025 better than the tuned trees. `models/gru.DEFAULTS` keeps the old values so earlier configs still reproduce.
 
-**Input ablations** (`configs/gru/drop_*.yaml`, `python -m eventflow.gru_inputs`, in progress). The adopted GRU re-run without one input group at a time (`models/gru.INPUT_GROUPS`: timing, sensor levels, sensor z-scores, all sensors, missing/spike counts, severity, position, event codes, static codes), 3 seeds each, paired against the base.
+**Input ablations** (`configs/gru/drop_*.yaml`, `python -m eventflow.gru_inputs`, `results/gru/input_ablation.csv`). The adopted GRU re-run without one input group at a time (`models/gru.INPUT_GROUPS`), 3 seeds each, paired against the base's 3-seed mean (1.4224); change = Log Loss without the group minus the base. Clearly needed: event codes +0.2570 +- 0.0050, timing +0.0161 +- 0.0014, sensors (both kinds) +0.0145 +- 0.0015, of which the robust-scaled levels alone +0.0047 +- 0.0009, severity +0.0016 +- 0.0005. No measurable value: missing/spike counts +0.0005 +- 0.0002, sensor z-scores +0.0002 +- 0.0007 (they duplicate the levels), position -0.0003 +- 0.0002. The static codes hurt: -0.0017 +- 0.0007 without them (1.4207). Dropping the static codes, and the z-score, count and position channels, is the next GRU candidate; it must be confirmed as one combined run, since the separate changes are not additive by construction.
 
 ---
 
