@@ -1,0 +1,5 @@
+experiment: compare/baselines
+model: ngram
+features: last 3 events
+params: {order: 3, beta: 8.0}
+notes: "best n-gram order (EDA.md section 9)"

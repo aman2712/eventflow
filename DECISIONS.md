@@ -289,6 +289,18 @@ What this says:
 
 **Method.** `models/logreg.py`: categorical columns one-hot encoded; numeric columns mapped to a normal distribution by their training quantiles; missing values set to 0 with an indicator column each. Everything is fitted on training rows only. The model is multinomial with an L2 penalty and is fitted until it converges (up to 3,000 L-BFGS steps). `slurm/logreg.sh` sweeps C = 0.001, 0.01, 0.1, 1 on the eight D10 groups. On a 400-sequence sample, C = 0.01 did best, scoring 1.491 against 1.467 for the trees.
 
+## D18. The GRU is re-established against the baselines, tuned, and adopted as 256 units x 3 layers
+
+**Re-established comparison** (`configs/compare/`, `python -m eventflow.compare_models`, `results/compare/model_comparison.csv`). Every baseline and the GRU were re-run on the merged code with all training rows, `test_like_plus`, fold seed 2210: the same 19,500 validation rows, so every difference is paired. Tuned trees (D16 settings) 1.4560; Stage 2 trees 1.4595 (reproduces run 98); logistic regression (C = 0.01) 1.5222; 3-gram 1.6412. GRU 128x2, 3-seed mean: 1.4265 without burn-in (D12), 1.4307 with burn-in 30, which beats the tuned trees by 0.0294 +- 0.0024 and 0.0253 +- 0.0023. A single GRU (1.4381, SD 0.0018 over seeds) also beats them on every seed.
+
+**Tuning** (`python -m eventflow.tune_gru`, `cluster/tune_gru.slurm`, study `results/tuning/tune_gru_no_burn_in`). Optuna (TPE, median pruner after 2 folds) over hidden size 64-256, 1-3 layers, dropout, learning rate, weight decay, embedding sizes and batch size; model seed 0; 80 trials (64 complete, 17 pruned). Trial 0, the old setting, reproduced 1.4362 exactly. Best (trial 75): 256 units, 3 layers, dropout 0.26, learning rate 7.0e-4, weight decay 2.6e-5, event embedding 32, input projection 32, batch 128, 1.4287; the eight best trials all agree on it.
+
+**Confirmation and size** (3 seeds each, paired against the old GRU's 3-seed mean). Tuned 256x3: 1.4224, -0.0041 +- 0.0012 (single-seed mean 1.4310 vs 1.4381). Larger networks with the same settings are worse: 256x4 1.4243 (+0.0019 +- 0.0008 vs 256x3), 384x3 1.4252 (+0.0028 +- 0.0009), 512x3 1.4266. Allowing 80 instead of 40 epochs gave bit-identical results (every fold's best epoch was at or before 40).
+
+**Decision.** The GRU setting is `configs/compare/gru_tuned_256x3_e40.yaml` (about 1.0 M parameters, no burn-in). It is the best model so far: 0.0336 +- 0.0025 better than the tuned trees. `models/gru.DEFAULTS` keeps the old values so earlier configs still reproduce.
+
+**Input ablations** (`configs/gru/drop_*.yaml`, `python -m eventflow.gru_inputs`, in progress). The adopted GRU re-run without one input group at a time (`models/gru.INPUT_GROUPS`: timing, sensor levels, sensor z-scores, all sensors, missing/spike counts, severity, position, event codes, static codes), 3 seeds each, paired against the base.
+
 ---
 
 ## Log of runs behind these decisions
@@ -311,3 +323,5 @@ What this says:
 | `stage3/hgb_final` | `python -m eventflow.train --config configs/stage3/hgb_{tuned_full,tuned_reselected,d8_reference}.yaml`, compared by `python -m eventflow.stage3_report` |
 | `tuning/confirm` (search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
 | `models/logreg` | `sbatch slurm/logreg.sh` |
+| `compare/baselines`, `compare/gru` | `sbatch cluster/run_configs.slurm configs/compare/*.yaml[:seed]`, compared by `python -m eventflow.compare_models` |
+| `gru/inputs` (tuning trials in `results/tuning/tune_gru_no_burn_in*`) | `sbatch cluster/tune_gru.slurm`; `sbatch cluster/run_configs.slurm configs/gru/drop_*.yaml:{0,1,2}`, compared by `python -m eventflow.gru_inputs` |

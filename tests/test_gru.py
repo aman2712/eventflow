@@ -42,3 +42,20 @@ def test_end_to_end_runs_and_beats_uniform():
                          CVSettings(n_splits=3), train=small)
     assert res.P.shape == (len(res.y), 14) and np.allclose(res.P.sum(1), 1)
     assert res.logloss < np.log(14)
+
+
+def test_drop_removes_exactly_the_named_inputs():
+    from eventflow.models.gru import INPUT_GROUPS, _drop_inputs
+    from eventflow.sequences import SequenceData
+    rng = np.random.default_rng(0)
+    make = lambda: SequenceData(rng.integers(1, 15, (2, 5)), rng.normal(size=(2, 5, len(CHANNELS))).astype(np.float32),
+                                rng.integers(1, 4, (2, 2)), np.array([5, 5]), np.repeat([0, 1], 5), np.tile(np.arange(5), 2))
+    d = make()
+    before = d.inputs.copy()
+    _drop_inputs(d, ["timing", "static"])
+    cols = [CHANNELS.index(c) for c in INPUT_GROUPS["timing"]]
+    assert (d.inputs[:, :, cols] == 0).all() and (d.static == 0).all() and (d.events > 0).all()
+    keep = [i for i in range(len(CHANNELS)) if i not in cols]
+    assert np.array_equal(d.inputs[:, :, keep], before[:, :, keep])
+    with pytest.raises(ValueError):
+        _drop_inputs(make(), ["nonsense"])

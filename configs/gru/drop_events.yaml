@@ -1,0 +1,6 @@
+experiment: gru/inputs
+model: gru
+features: sequence channels (sequences.py) + event and static embeddings, without events
+params: {hidden: 256, layers: 3, dropout: 0.2609, lr: 0.0007043, weight_decay: 2.577e-05, event_dim: 32, input_dim: 32, batch_size: 128, max_epochs: 40, patience: 5, drop: [events]}
+burn_in: null
+notes: "input ablation (D18): the adopted tuned GRU (configs/compare/gru_tuned_256x3_e40.yaml) without the events inputs"
