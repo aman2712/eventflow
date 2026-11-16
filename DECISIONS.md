@@ -301,6 +301,8 @@ What this says:
 
 **Input ablations** (`configs/gru/drop_*.yaml`, `python -m eventflow.gru_inputs`, `results/gru/input_ablation.csv`). The adopted GRU re-run without one input group at a time (`models/gru.INPUT_GROUPS`), 3 seeds each, paired against the base's 3-seed mean (1.4224); change = Log Loss without the group minus the base. Clearly needed: event codes +0.2570 +- 0.0050, timing +0.0161 +- 0.0014, sensors (both kinds) +0.0145 +- 0.0015, of which the robust-scaled levels alone +0.0047 +- 0.0009, severity +0.0016 +- 0.0005. No measurable value: missing/spike counts +0.0005 +- 0.0002, sensor z-scores +0.0002 +- 0.0007 (they duplicate the levels), position -0.0003 +- 0.0002. The static codes hurt: -0.0017 +- 0.0007 without them (1.4207). Dropping the static codes, and the z-score, count and position channels, is the next GRU candidate; it must be confirmed as one combined run, since the separate changes are not additive by construction.
 
+**Slim GRU** (`configs/gru/{slim,fresh_*}.yaml`, `python -m eventflow.gru_slim`, `results/gru/slim_comparison.csv`). 3-seed means, each paired against the adopted GRU on identical rows. Project folds (seed 2210): without static codes 1.4207 (-0.0017 +- 0.0007), slim (without static codes, sensor z-scores, missing/spike counts and position) 1.4207 (-0.0017 +- 0.0008). Because both were chosen on these folds, they were re-scored on fresh folds (seed 2026), where the adopted GRU scores 1.4262: without static codes 1.4250 (-0.0011 +- 0.0007), slim 1.4248 (-0.0014 +- 0.0008). The gain is small, about 1.5-2 standard errors on each fold set, but it has the same sign and similar size on both. **Decision:** the GRU setting becomes `configs/gru/slim.yaml`: it scores at least as well as either alternative on both fold sets and uses four fewer input groups (event codes, timing, robust-scaled sensor levels and severity remain).
+
 ---
 
 ## Log of runs behind these decisions
@@ -325,3 +327,4 @@ What this says:
 | `models/logreg` | `sbatch slurm/logreg.sh` |
 | `compare/baselines`, `compare/gru` | `sbatch cluster/run_configs.slurm configs/compare/*.yaml[:seed]`, compared by `python -m eventflow.compare_models` |
 | `gru/inputs` (tuning trials in `results/tuning/tune_gru_no_burn_in*`) | `sbatch cluster/tune_gru.slurm`; `sbatch cluster/run_configs.slurm configs/gru/drop_*.yaml:{0,1,2}`, compared by `python -m eventflow.gru_inputs` |
+| `gru/slim` | `sbatch cluster/run_configs.slurm configs/gru/{slim,fresh_base,fresh_drop_static,fresh_slim}.yaml:{0,1,2}`, compared by `python -m eventflow.gru_slim` |
