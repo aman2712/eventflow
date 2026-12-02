@@ -1,20 +1,190 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=1in]{geometry}
-\usepackage{graphicx,booktabs,amsmath,hyperref}
-\graphicspath{{../results/figures/}}
-
-\title{EventFlow: Temporal Event Prediction}
-\author{Team name \\ Student 1, Student 2, Student 3}
-\date{}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref,caption,enumitem}
+\usepackage[T1]{fontenc}
+\graphicspath{{figures/}{../results/figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.2em}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
 
 \begin{document}
-\maketitle
-\newpage
 
-\section{Data Understanding and Representation}
-\section{Model Development and Comparison}
-\section{Optimization and Experimental Rigor}
-\section{Results, Ablations and Error Analysis}
-\section{Generative Event-Sequence Analysis}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{5cm}
+{\LARGE\bfseries EventFlow: Temporal Event Prediction\par}
+\vspace{0.6cm}
+{\large AI2210 Deep Learning \& Neural Networks, group project\par}
+\vspace{2cm}
+{\large Team \textbf{Wind}\par}
+\vspace{0.5cm}
+{\large Indira Duisembayeva \quad Tabina Sevideen \quad Md Aman Khan\par}
+\vspace{2cm}
+{\normalsize Code and experiment log: \url{https://github.com/aman2712/eventflow}\par}
+\vfill
+\begin{minipage}{0.85\textwidth}\small
+\textbf{Contributions.} Tabina Sevideen built the data loading, cleaning and validation splits, the data audit, the exploratory analysis and the validation-design study. Indira Duisembayeva ran the cluster experiments for the GRU: its cleaning ablations, its Optuna tuning, the input ablations and the slimmed final GRU. Md Aman Khan built the cross-validation runner, the history features and their audit, the tuned gradient boosting, the logistic regression and the Transformer, rebuilt the code into one pipeline, and ran the final comparison, error analysis, generation study and test submission.
+\end{minipage}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\section{Data understanding and representation}
+
+\paragraph{The data.} Each of the 6,500 training sequences is one simulated system's history: 120 to 250 timestamped events (mean 185), each with a type from 14 classes, a severity, 16 sensor readings and a few context codes. The 900 test sequences are prefixes of 90 to 220 events, and we have to give a probability for each possible next event. RECOVERY is the most common next event (26.6\%), and four classes sit under 2\%. Predicting the training prior scores a Log Loss of 2.17.
+
+\paragraph{How the test was built.} Every test prefix length matches a training sequence length minus exactly 30 (KS $p = 0.78$), so the test cuts each full sequence 30 events before its end. Our validation copies this. We hold out whole sequences in 5 folds, and on each held-out sequence we score the cut at $L-30$ plus two random cuts with prefix length in $[90, 220]$. Table~\ref{tab:validation} shows why. A classifier can't tell these prediction points from the real test points using inputs alone, while the template's split, which scores every transition, is easy to tell apart and comes out about 0.08 too pessimistic. The two extra cuts give the same scores and the same model ranking as the $L-30$ cut alone, with 40\% less noise. We compare models by paired differences on identical rows, which cuts noise further: in the validation study, the paired standard error of a model difference was 0.004 against 0.013 unpaired.
+
+\begin{table}[h]\centering\small
+\caption{Validation schemes, judged without test labels (study \texttt{validation\_design}). AUC: how well a classifier separates the scheme's prediction points from the test's, with and without positional features (0.5 = indistinguishable).}
+\label{tab:validation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}\toprule
+scheme & adversarial AUC & score bias & mean SE & ranking vs.\ $L-30$ (Kendall $\tau$)\\\midrule
+every transition (template) & 0.763 / 0.720 & +0.075 to +0.085 & 0.005$^*$ & 0.87\\
+one random cut & 0.786 / 0.757 & +0.074 to +0.091 & 0.016 & 1.00\\
+$L-30$ cut & 0.487 / 0.502 & 0 & 0.016 & 1.00\\
+$L-30$ + two cuts in 90--220 (ours) & 0.551 / 0.503 & $-0.001$ to +0.007 & 0.009 & 1.00\\\bottomrule
+\end{tabular}}\\[2pt]
+{\footnotesize $^*$ treats correlated transitions of one sequence as independent, so it understates the real noise.}
+\end{table}
+
+\paragraph{Cleaning.} The data audit found four problems and one false alarm. Sensor spikes hit 1.18\% of rows, one sensor at a time and at the same rate for every event, so they behave like glitches: we set readings more than 6 robust standard deviations from the training median to missing. Values are missing in 19.5\% of rows, in short independent runs, so we forward-fill within each sequence and keep a mask and a count. Four telemetry channels carry no signal, and \texttt{subsystem} is a relabelling of the event type, so they are dropped. The two pairs of probes measuring the same quantity are fused. The false alarm: ``impossible'' negative coolant flow turned out to be signal (45.9\% of COOLING\_FAULT rows, 2.6\% of ROUTINE\_CHECK rows), so we keep it. Everything learned from data is fitted on each fold's training sequences only, and every cleaned value depends only on its own and earlier rows; a test deletes the future and checks nothing changes.
+
+\paragraph{What the event stream looks like.} The first 30 events of every sequence are a start-up regime (RECOVERY is 8.6\% of next events there and 30.2\% afterwards), and the test never asks about it. Memory fades with distance: given the current event, the event 1 step back adds 0.098 nats about the next one, 10 steps back 0.037, 20 steps back 0.025, and 30 steps back only 0.008. Events come in bursts, and an 8-state hidden Markov model finds reproducible regimes such as cooling-fault episodes and thermal build-ups. Sensors react to events the way their names suggest. These findings shaped both representations below.
+
+\paragraph{Representations.} The tree and linear models read hand-built history features: one row per event, built only from that event and earlier ones, in ten named groups (current event and readings, the last 4 events, event shares over the last 5, 20 and 50 events, fading counts, events and time since each type last occurred, the machine's own transition habits, timing, and three groups describing how the 8 informative sensors change, deviate from their own history, and trend). The sequence models read the raw history instead: at each step an event embedding, 23 numeric channels (log gap, robust-scaled sensors, sensors relative to the machine's own past, quality counts, severity, position) and two static codes.
+
+\paragraph{What the representations are worth.} Table~\ref{tab:features} isolates each choice, changing one thing at a time. For the trees, the time since each event type last occurred and the recent event shares help most. Transitions and timing add nothing, so the final trees keep 8 of the 10 groups (195 columns). Two learned representations, HMM regime probabilities and out-of-fold n-gram probabilities, add nothing on top. For the GRU, event identity is almost everything, then timing and sensors. The static codes slightly hurt, and three channel groups did nothing, so the final GRU drops all four; that slimmer GRU is better on the project folds and on fresh folds ($-0.0014 \pm 0.0008$).
+
+\begin{table}[h]\centering\small
+\caption{Controlled experiments on the representation. Change in validation Log Loss when one thing is changed (positive: the model gets worse), paired on identical rows. Trees: one model on all rows. GRU: means of three seeds.}
+\label{tab:features}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llr}\toprule
+model & change & $\Delta$ Log Loss\\\midrule
+trees (\texttt{feature\_audit}) & without recency features & $+0.0078 \pm 0.0011$\\
+ & without recent event shares & $+0.0057 \pm 0.0012$\\
+ & without the three sensor-history groups & $+0.0043 \pm 0.0011$\\
+ & without the current-event group & $+0.0022 \pm 0.0010$\\
+ & without transitions and timing & $+0.0007 \pm 0.0009$\\
+ & with HMM regime / n-gram probabilities added & $-0.0002$ / $-0.0001$ ($\pm 0.001$)\\
+ & with the dropped columns added back & $+0.0001 \pm 0.0007$\\
+ & keep spikes / burn-in at 60 instead of 30 & $+0.0015 \pm 0.0008$ / $+0.0023 \pm 0.0011$\\\midrule
+GRU (\texttt{gru\_inputs}, \texttt{deep\_cleaning}) & without event identity & $+0.2570 \pm 0.0050$\\
+ & without timing channels & $+0.0161 \pm 0.0014$\\
+ & without sensor channels & $+0.0145 \pm 0.0015$\\
+ & without severity & $+0.0016 \pm 0.0005$\\
+ & without static codes & $-0.0017 \pm 0.0007$\\
+ & train on every target (no burn-in) & $-0.0042 \pm 0.0009$\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Model development and comparison}
+
+We compared seven models in five families, from simple to complex, all scored by the same cross-validation code on the same rows.
+
+\begin{itemize}
+\item \textbf{Baselines.} The training prior, the transition table (the current event only), and a smoothed 3-gram that backs off to shorter contexts. These read events only.
+\item \textbf{Logistic regression} on exactly the trees' 195 features, one-hot for categories and quantile-normalised numbers. It separates what the features carry from what the trees add by combining them.
+\item \textbf{Gradient boosting} (scikit-learn's histogram trees, in the style of LightGBM \cite{ke2017lightgbm}) on the history features. It handles mixed feature types, missing values and interactions without much tuning, but it only knows the history through the features we built.
+\item \textbf{GRU} \cite{cho2014gru}. A 3-layer recurrent network, 256 units wide, reads the whole history and predicts the next event at every step, so one pass trains on all of a sequence's targets. Its hidden state can carry regime and burst information that we would otherwise have to hand-build. Its output at position $p$ depends only on positions $\le p$.
+\item \textbf{Causal Transformer} \cite{vaswani2017attention}. Three attention blocks with 4 heads, attending to every earlier event directly. Order is encoded with ALiBi \cite{press2022alibi}: each head lowers its attention to an event $k$ steps back by a fixed slope times $k$, so it starts out favouring recent events, which is how the memory in this data fades. With a learned position embedding instead, it memorised its training sequences (1.666 against the GRU's 1.511 on an 800-sequence sample; ALiBi brought it to 1.542). It is trained by exactly the same code as the GRU, so the comparison is about architecture.
+\end{itemize}
+
+\begin{table}[h]\centering\small
+\caption{The final model of each family (study \texttt{final\_models}): validation Log Loss on 19,500 prefixes of the five folds, the paired difference from the GRU, and the score on the 900 test prefixes for the models we submitted. GRU and Transformer are means of three seeds.}
+\label{tab:models}
+\begin{tabular}{lcccc}\toprule
+model & validation & vs.\ GRU (paired) & folds better & test\\\midrule
+training prior & 2.1680 & +0.747 & 0/5 & \\
+transition table & 1.7706 & +0.350 & 0/5 & \\
+3-gram & 1.6412 & +0.221 & 0/5 & \\
+logistic regression & 1.5201 & $+0.0995 \pm 0.0033$ & 0/5 & \\
+gradient boosting (tuned) & 1.4547 & $+0.0340 \pm 0.0025$ & 0/5 & 1.4653\\
+Transformer & 1.4489 & $+0.0282 \pm 0.0021$ & 0/5 & \\
+GRU (tuned, slim) & \textbf{1.4207} & --- & --- & 1.4544\\\midrule
+blend: 0.8 GRU + 0.2 trees (submitted) & \textbf{1.4180} & $-0.0027 \pm 0.0005$ & 5/5 & \textbf{1.4466}\\\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:models} gives the comparison. Each step up in complexity pays. History beyond the current event is worth 0.13 nats (transition table to 3-gram), features beyond events another 0.12 (3-gram to logistic regression), and combining those features nonlinearly 0.065 (logistic regression to trees). Learning the representation from the raw sequence then beats the hand-built features by 0.034, on every fold. The GRU's advantage is largest where the next event differs from the current one (Section~\ref{sec:errors}), which is where long memory matters.
+
+Attention did not beat recurrence. The Transformer is better than the trees but trails the GRU by 0.028 on every fold. We think the recurrent state's built-in bias toward recent events suits data whose memory fades within about 30 events; attention has to learn that bias, and ALiBi only partly supplies it. The two networks also learn much the same thing: an early blend of 0.8 GRU and 0.2 Transformer gained only $0.0009 \pm 0.0007$. The trees, which see the history through different features, did combine well with the GRU, so the submission blends the GRU with the trees (Section~\ref{sec:results}).
+
+\section{Optimisation and experimental rigour}
+
+\paragraph{Tuning.} Each model was tuned on the project folds with the same validation as every other run. Gradient boosting was tuned with Optuna \cite{akiba2019optuna} (TPE sampling, median pruning after two folds) over learning rate, leaves, minimum leaf size, L2 penalty and feature sampling, starting from the earlier settings. The best of 32 finished trials scored 1.4547 against 1.4595; the winner uses a low learning rate (0.033), shallow trees (33 leaves) and strong regularisation (at least 246 rows per leaf, L2 9.7). The GRU was searched the same way over width, depth, dropout, learning rate, weight decay, embedding sizes and batch size (80 trials). The winner, 256 units by 3 layers with dropout 0.26, AdamW at learning rate $7\times10^{-4}$ and batch 128, gained $0.0041 \pm 0.0012$ over the first GRU (128 by 2) over three seeds. Larger networks did worse (4 layers $+0.0019$, 384 units $+0.0028$, 512 units about $+0.004$), and allowing 80 epochs instead of 40 changed nothing. The logistic regression's penalty was swept over $C \in \{0.001, 0.01, 0.1, 1\}$; 0.1 and 1 tie at 1.5201.
+
+\paragraph{Avoiding optimistic numbers.} A search picks its winner on the folds it reports, so its best score flatters itself. We therefore re-scored every adopted change on folds drawn with a fresh seed. The tuned trees gained $0.0043 \pm 0.0009$ there (against $0.0048$ on the tuning folds), and the slim GRU $0.0014 \pm 0.0008$. The blend weight was chosen on four folds and scored on the fifth, rotating, and came out at 0.8 every time.
+
+\paragraph{Overfitting control.} The networks stop early on 10\% of the training sequences, never on the validation fold, and keep their best epoch; they use dropout, weight decay and gradient clipping. The trees stop early on 10\% of their training rows. Every network result is averaged over three seeds, because a single GRU's score moves by about 0.002 between seeds (standard deviation 0.0023); averaging three seeds' probabilities also improves the score (1.4207 against 1.4286 for a single seed).
+
+\paragraph{Calibration.} Cross-fitted temperature scaling \cite{guo2017calibration} changed no model by more than 0.0002, so the models are already calibrated and we don't apply it.
+
+\paragraph{Leakage and tracking.} Cleaning, scaling and vocabularies are fitted per fold on training sequences only; every feature and network output uses only the past (tested by deleting the future); and the test labels were read once, after the final predictions were written. Every run, 254 in all, is logged with its settings, command and git commit, and saved under a fingerprint of its settings, so any number here traces to its run.
+
+\section{Results, ablations and error analysis}\label{sec:results}
+
+\paragraph{Final result.} We submit 0.8 times the GRU's probabilities plus 0.2 times the tuned trees', both refitted on all 6,500 training sequences. It scores \textbf{1.4466} on the test set, against about 1.81 and 1.75 for the brief's transition-table and template baselines (Table~\ref{tab:models}). On the test set the ranking is the same as in validation: blend, GRU, trees. With only 900 prefixes each test score has a standard error of about 0.044, so the test set ranks the models less sharply. Paired on the test rows, the blend beats the GRU by $0.0078 \pm 0.0027$; the GRU against the trees, $-0.011 \pm 0.012$, is too close to call there, so validation, where the GRU wins on every fold, is the stronger evidence for that comparison. Test scores sit about 0.03 above validation, within that noise.
+
+\paragraph{Ablations.} Table~\ref{tab:features} isolates the representation and cleaning choices, one at a time and paired. The largest effects are event identity for the GRU, the recency and recent-share features for the trees, timing and sensors for the GRU, and training the GRU on every target. Most other choices, including several that seemed promising, are within noise, and we kept the simpler option.
+
+\paragraph{Error analysis.}\label{sec:errors} We analysed the final GRU's validation predictions (study \texttt{error\_analysis}). It is well calibrated: accuracy matches confidence in every bin (Figure~\ref{fig:calibration}, expected calibration error 0.008), and its mean predictive entropy (1.422) equals its loss (1.421). So almost all of the remaining loss is genuine uncertainty rather than overconfidence.
+
+\begin{figure}[h]\centering
+\begin{minipage}[c]{0.36\textwidth}\includegraphics[width=\linewidth]{calibration.pdf}\end{minipage}\hfill
+\begin{minipage}[c]{0.6\textwidth}\caption{The GRU's accuracy against its confidence, in bins of its top probability. The points sit on the diagonal: when it says 70\%, it is right about 70\% of the time.}\label{fig:calibration}\end{minipage}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\textwidth]{per_class.pdf}
+\caption{Mean loss by true next event for the GRU and the tuned trees, ordered by the event's share of the GRU's total loss. The GRU is lower for 12 of the 14 events.}
+\label{fig:perclass}
+\end{figure}
+
+Figure~\ref{fig:perclass} shows where the loss comes from. MAINTENANCE\_CHECK alone is 15\% of the total: it comes next in 14\% of rows, but the model's recall for it is only 33\%, and it is confused with the warnings and RECOVERY. RECOVERY is the opposite: 31\% of rows, recall 94\%, little loss. Three rare events (PRESSURE\_WARNING, ROUTINE\_CHECK and CONTROL\_ALERT, 3.3\% of rows together) are never the top prediction, and LOAD\_DECREASE almost never. The exploratory analysis found almost no signal for them, so small calibrated probabilities are the realistic best. SENSOR\_RESET is the exception among the rare events (recall 26\%), because it comes in bursts. The clearest split is between repeats and changes. When the next event repeats the current one, the loss is 0.58 and accuracy 86\%; when it changes, the loss is 1.98 and accuracy 33\%. That is also where the GRU gains most over the trees ($-0.050$ against $-0.010$), most of all for EMERGENCY\_STOP ($-0.11$) and the cooling events ($-0.07$ to $-0.09$). Prefix length barely matters (1.40 to 1.43 across 90--220 events), and the $L-30$ cut and the random cuts behave alike, which supports the validation design.
+
+\section{Generative event-sequence analysis}
+
+\paragraph{Procedure.} The predictive GRU reads sensors, which don't exist after the first generated step, so we trained an events-only version: the final GRU with every other input removed. As a predictor it scores 1.4597 on fold 0 against 1.4303 for the full GRU, which says the sensors and timing are worth about 0.03 nats. Trained on fold 0's training sequences, it continues each of the fold's 1,300 held-out sequences from the cut 30 events before its end, so its 30-event continuations can be compared with the real endings. We draw 10 continuations per prefix by ancestral sampling at temperature 1: sample the next event from the predicted distribution, feed it back, repeat. Greedy decoding, a 3-gram sampler and a unigram sampler that ignores order are run for contrast. The real endings of another fold's sequences give the floor: how far one set of real sequences differs from another by chance.
+
+\paragraph{Diagnostics.} Divergences are Jensen--Shannon (0 = identical), computed with one continuation per prefix so every set has the size of the real one, and averaged over the 10 draws (Table~\ref{tab:generation}). They cover the event mix, local ordering (bigrams, trigrams), longer-range structure (run lengths, and how many events back the same event last occurred, including the prefix), diversity, and memorisation.
+
+\begin{table}[h]\centering\small
+\caption{Generated against real 30-event endings of 1,300 held-out prefixes (study \texttt{generation}). JS: Jensen--Shannon divergence from the real endings, lower is better. Distinct: unique trigrams over all trigrams. In training: share of 10-event windows found verbatim in the training sequences.}
+\label{tab:generation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}\toprule
+generator & JS events & JS bigrams & JS trigrams & JS runs & JS recurrence & distinct & in training\\\midrule
+GRU, sampled & 0.0006 & 0.0028 & 0.0287 & 0.0002 & 0.0005 & 0.054 & 0.326\\
+3-gram, sampled & 0.0012 & 0.0040 & 0.0310 & 0.0003 & 0.0023 & 0.058 & 0.274\\
+unigram (no order) & 0.0022 & 0.1489 & 0.3117 & 0.0370 & 0.0776 & 0.060 & 0.002\\
+GRU, greedy & 0.0997 & 0.2881 & 0.4229 & 0.1000 & 0.1209 & 0.004 & 0.944\\\midrule
+real, another fold (floor) & 0.0003 & 0.0019 & 0.0283 & 0.0001 & 0.0012 & 0.055 & ---\\
+real endings & --- & --- & --- & --- & --- & 0.055 & 0.311\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{What it captures.} The sampled GRU comes close to the floor on every measure: its event mix, bigrams, trigrams and run lengths are about as close to the real endings as another set of real sequences is. It beats the 3-gram everywhere, and most clearly on recurrence (0.0005 against 0.0023): how far back an event last occurred is a longer-range property the 3-gram can't see, and the GRU matches it at least as well as the floor, since it continues the same prefixes. The unigram sampler shows why ordering diagnostics matter: it nearly matches the event mix (0.0022) but fails on bigrams (0.149), so realistic counts alone would have passed a poor generator.
+
+\paragraph{Failure modes, diversity and memorisation.} Greedy decoding collapses into loops: it repeats the most likely event, its trigram diversity falls to 0.004, and 94\% of its 10-event windows copy training data. Sampled continuations are as varied as the real ones (0.054 against 0.055 distinct trigrams), no two of a prefix's 10 continuations are identical, and their 10-event windows appear in the training data about as often as real endings' windows do (33\% against 31\%, since the real data repeats patterns such as runs of RECOVERY). So we see no sign of memorisation. Figure~\ref{fig:rollout} shows one prefix. The samples continue its thermal and vibration activity, then drift through maintenance and emergency stops into a RECOVERY run or a cooling-fault episode, much as real sequences do, but they don't reproduce this sequence's particular ending, which is expected: 30 events ahead, many endings are plausible. Two limits: the generator models events and not time gaps, and our trigram divergence sits near its sampling floor for every reasonable generator, so it separates good from bad generators but not good from very good.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.82\textwidth]{rollout.pdf}
+\caption{One held-out prefix (grey, last 8 observed events), its real 30-event ending and two sampled GRU continuations. Each row is an event type.}
+\label{fig:rollout}
+\end{figure}
+
+\paragraph{Limitations of the project.} Our scores rest on one simulated dataset, and 900 test prefixes separate close models only weakly. The rare classes set a floor that no model here gets below. The Transformer was tuned far less than the GRU, so its gap is an upper bound on what attention loses here. The generator is studied on one fold and leaves time out.
+
+\begin{thebibliography}{9}\small
+\bibitem{akiba2019optuna} T.~Akiba, S.~Sano, T.~Yanase, T.~Ohta and M.~Koyama. Optuna: a next-generation hyperparameter optimization framework. \emph{KDD}, 2019.
+\bibitem{cho2014gru} K.~Cho et al. Learning phrase representations using RNN encoder--decoder for statistical machine translation. \emph{EMNLP}, 2014.
+\bibitem{guo2017calibration} C.~Guo, G.~Pleiss, Y.~Sun and K.~Q.~Weinberger. On calibration of modern neural networks. \emph{ICML}, 2017.
+\bibitem{ke2017lightgbm} G.~Ke et al. LightGBM: a highly efficient gradient boosting decision tree. \emph{NeurIPS}, 2017.
+\bibitem{press2022alibi} O.~Press, N.~A.~Smith and M.~Lewis. Train short, test long: attention with linear biases enables input length extrapolation. \emph{ICLR}, 2022.
+\bibitem{vaswani2017attention} A.~Vaswani et al. Attention is all you need. \emph{NeurIPS}, 2017.
+\end{thebibliography}
 
 \end{document}

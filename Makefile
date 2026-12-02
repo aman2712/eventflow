@@ -10,8 +10,9 @@ data:               ## unzip the dataset (not tracked by git) into data/raw
 test:
 	$(PY) -m pytest -q
 
-report:
-	cd report && latexmk -pdf main.tex
+report:             ## redraw the figures from results/ and build report/main.pdf
+	$(PY) report/make_figures.py
+	cd report && (latexmk -pdf -quiet main.tex || tectonic main.tex)
 
 # ---------------------------------------------------------------------------------------------------
 # HPC. Run these on your laptop (they also work on the cluster's login node). Code is edited locally,
