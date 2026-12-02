@@ -1,0 +1,12 @@
+kind: generation
+description: "The GRU as a generator: an events-only version of the final GRU samples 30-event continuations from held-out prefixes cut like the test set; the continuations are compared with the real endings."
+base: models/gru.yaml
+set:
+  params.drop: [timing, sensors, quality, severity, position, static]
+  params.seed: 0
+fold: 0
+samples: 10
+steps: 30
+temperature: 1.0
+seed: 0
+examples: 4

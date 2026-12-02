@@ -26,11 +26,19 @@ def build_gru(n_classes, n_channels, static_sizes, hidden, layers, event_dim, in
             self.head = nn.Sequential(nn.LayerNorm(hidden), nn.Dropout(dropout), nn.Linear(hidden, n_classes))
 
         def forward(self, events, inputs, static):
+            return self.forward_with_state(events, inputs, static)[0]
+
+        def forward_with_state(self, events, inputs, static, state=None):
+            """(logits for the NEXT event at every position, GRU state after the last position).
+
+            Passing the returned state back in continues the sequence where it stopped, so a
+            generator can feed one new event at a time.
+            """
             T = events.shape[1]
             st = [emb(static[:, j]).unsqueeze(1).expand(-1, T, -1) for j, emb in enumerate(self.static)]
             x = torch.cat([self.event(events), self.inputs(inputs), *st], dim=-1)
-            out, _ = self.gru(x)
-            return self.head(out)                       # (batch, T, n_classes): logits for the NEXT event
+            out, state = self.gru(x, state)
+            return self.head(out), state                # logits: (batch, T, n_classes)
 
     return GRUNet()
 

@@ -34,24 +34,33 @@ def sequence_model(build, architecture_defaults, label):
     """A model function for cv.cross_validate from a network builder and its default architecture.
 
     The model function takes architecture settings, TRAINING_DEFAULTS settings and `drop` (input
-    groups to remove) as keyword arguments; unknown names fail.
+    groups to remove) as keyword arguments; unknown names fail. Its `train` attribute takes the
+    same arguments and returns the trained network and its TrainedNetwork wrapper instead of
+    predictions (the generation study uses it).
     """
-    def fit_predict(fold, drop=(), **params):
+    def train(fold, drop=(), **params):
         unknown = set(params) - set(architecture_defaults) - set(TRAINING_DEFAULTS)
         if unknown:
             raise ValueError(f"unknown parameters {sorted(unknown)}")
         architecture = {k: params.get(k, v) for k, v in architecture_defaults.items()}
         training = {k: params.get(k, v) for k, v in TRAINING_DEFAULTS.items()}
-        return fit_predict_sequences(fold, partial(build, **architecture), training, label, drop)
+        return train_network(fold, partial(build, **architecture), training, label, drop)
+
+    def fit_predict(fold, drop=(), **params):
+        net, trained = train(fold, drop, **params)
+        return trained.predict(net)
+
     fit_predict.__name__ = f"{label}_fit_predict"
     fit_predict.parameters = set(architecture_defaults) | set(TRAINING_DEFAULTS) | {"drop"}
+    fit_predict.train = train
     return fit_predict
 
 
-def fit_predict_sequences(fold, make_net, cfg, label, drop=()):
-    """Train make_net(n_classes, n_channels, static_sizes) on the fold; return (n_val, n_classes) P.
+def train_network(fold, make_net, cfg, label, drop=()):
+    """Train make_net(n_classes, n_channels, static_sizes) on the fold.
 
-    cfg holds TRAINING_DEFAULTS' keys; `label` names the model in the progress line.
+    Returns (network, TrainedNetwork); TrainedNetwork.predict(network) gives the (n_val, n_classes)
+    probabilities. cfg holds TRAINING_DEFAULTS' keys; `label` names the model in the progress line.
     """
     import torch
     torch.manual_seed(cfg["seed"])
@@ -60,13 +69,13 @@ def fit_predict_sequences(fold, make_net, cfg, label, drop=()):
     static_sizes, data = encoded_sequences(fold)
     if drop:
         data = data.without(drop)
-    run = _TrainingRun(fold, data, rng, cfg, device)
+    trained = TrainedNetwork(fold, data, rng, cfg, device)
     net = make_net(len(fold.classes), len(CHANNELS), static_sizes).to(device)
     t0 = time.time()
-    epochs, best = run.train(net)
+    epochs, best = trained.train(net)
     print(f"  {label} fold {fold.index}: {epochs} epochs, best inner loss {best:.4f} "
           f"({time.time() - t0:.0f}s on {device})", flush=True)
-    return run.predict(net)
+    return net, trained
 
 
 def encoded_sequences(fold):
@@ -77,8 +86,8 @@ def encoded_sequences(fold):
     return fold.cache["sequences"]
 
 
-class _TrainingRun:
-    """One network trained on one fold: batching, early stopping on inner sequences, scoring."""
+class TrainedNetwork:
+    """One network trained on one fold: its inputs, batching, early stopping on inner sequences, scoring."""
 
     def __init__(self, fold, data, rng, cfg, device):
         import torch

@@ -11,3 +11,4 @@ PREDICTIONS_DIR = RESULTS_DIR / "oof"          # out-of-fold predictions of ever
 STUDIES_DIR = RESULTS_DIR / "studies"          # one comparison table per study
 TUNING_DIR = RESULTS_DIR / "tuning"
 VALIDATION_DESIGN_DIR = RESULTS_DIR / "validation_design"
+GENERATION_DIR = RESULTS_DIR / "generation"
