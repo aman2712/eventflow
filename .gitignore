@@ -36,6 +36,7 @@ results/studies/*_sample*
 results/validation_design/sample*/
 results/generation/sample*/
 results/error_analysis/sample*/
+results/predictions/sample*/
 
 # Optuna study storage (results/tuning/*_trials.csv is the record)
 results/tuning/*.journal

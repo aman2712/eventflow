@@ -6,6 +6,7 @@
   validation_design  which validation scheme to select models on (validation_design.py)
   generation         the GRU as a generator of event sequences (generation.py)
   error_analysis     where the final model loses, from saved predictions (error_analysis.py)
+  submission         the final blend, refitted on all training data and scored once on the test set (submission.py)
 
 Each kind provides run_study(name, spec, task, sample) and task_count(spec). A study's work splits
 into task_count(spec) independent tasks; `task` runs one of them (one Slurm array task), and no
@@ -13,11 +14,12 @@ task runs all of them and then writes the study's tables.
 """
 from pathlib import Path
 
-from . import compare, error_analysis, generation, selection, tuning, validation_design
+from . import compare, error_analysis, generation, selection, submission, tuning, validation_design
 from .config import load_yaml
 
 KINDS = {"compare": compare, "selection": selection, "tuning": tuning, "validation_design": validation_design,
-         "generation": generation, "error_analysis": error_analysis}
+         "generation": generation, "error_analysis": error_analysis,
+         "submission": submission}
 
 
 def load_study(path):
