@@ -25,8 +25,16 @@ res = cross_validate(my_fit_predict, pipeline.cv_settings("tree"))  # "deep" for
 # inside my_fit_predict(fold): X = pipeline.tree_features(fold, rows)
 ```
 
-Reference scores on this setup (validation Log Loss): tuned gradient boosting 1.4825
-(`configs/stage3/hgb_tuned_full.yaml`), GRU 3-seed mean 1.4265 (`configs/stage3/gru_burn_in_none.yaml`).
+Reference scores on this setup (validation Log Loss on all rows, the five project folds; lower is better):
+
+| model | Log Loss | config | decision |
+|---|---|---|---|
+| **GRU, tuned and slimmed (3-seed mean)** | **1.4207** | `configs/gru/slim.yaml` | D19 |
+| GRU, tuned 256x3, all inputs (3-seed mean) | 1.4224 | `configs/compare/gru_tuned_256x3_e40.yaml` | D19 |
+| GRU, original 128x2 (3-seed mean) | 1.4265 | `configs/stage4/gru.yaml` | D12, D18 |
+| Transformer with ALiBi (3-seed mean) | 1.4489 | `configs/stage4/transformer.yaml` | D18 |
+| tuned gradient boosting | 1.4547 | `configs/hgb_stage3.yaml` | D16 |
+| logistic regression, C = 0.1 | 1.5201 | `configs/logreg_stage2.yaml` | D17 |
 
 ## Reproducing results
 _TODO: fill in once the pipeline is final._
@@ -43,6 +51,9 @@ cluster (`make setup` inside it) and the data in `~/projects/eventflow/data/raw`
 | `make hpc-train CONFIG=configs/x.yaml` | sync, then one cross-validated run (`cluster/train.slurm`) |
 | `make hpc-seeds CONFIG=configs/x.yaml SEEDS="0 1 2"` | the same config with several model seeds (paired: folds never change) |
 | `make hpc-followup` / `make hpc-stage3` | the Stage 3 feature study / every Stage 3 job (DECISIONS.md D11 to D13) |
+| `sbatch -J <name> slurm/sequence_model.sh configs/<x>.yaml` | a sequence model (GRU or Transformer) with 3 seeds as a job array, saving out-of-fold predictions (D18) |
+| `sbatch cluster/run_configs.slurm configs/a.yaml[:seed] ...` | several configs one after another in one job (add `--gres=gpu:1` for sequence models; D19) |
+| `sbatch cluster/tune_gru.slurm` | the Optuna search for the GRU (D19) |
 | `make hpc-status`, `make hpc-logs JOB=<id>`, `make hpc-cancel JOB=<id>` | watch and manage jobs |
 | `make hpc-pull` | merge runs logged on the cluster into `results/experiments.csv` (`cluster/merge_runs.py`, never overwrites), fetch `results/oof/` and `logs/` |
 

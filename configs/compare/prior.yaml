@@ -1,0 +1,5 @@
+experiment: compare/baselines
+model: ngram
+features: none (class frequencies of the training targets)
+params: {order: 0, beta: 8.0}
+notes: "training prior: the floor every model must beat"

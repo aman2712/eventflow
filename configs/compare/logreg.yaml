@@ -1,0 +1,5 @@
+experiment: compare/baselines
+model: logreg
+features: eight history groups (DECISIONS.md D10), one-hot and quantile-normalised
+params: {groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend], C: 0.01, max_iter: 3000}
+notes: "logistic regression at C=0.01, the best C on the 400-sequence sample (D17); slurm/logreg.sh runs the full C sweep"

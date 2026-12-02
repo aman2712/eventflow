@@ -14,12 +14,43 @@ import time
 import numpy as np
 
 from ..data import SEQ_ID
-from ..sequences import CHANNELS, SequenceEncoder
+from ..features import HIST_SENSORS
+from ..sequences import CHANNELS, ZSCORE_CHANNELS, SequenceEncoder
 from ..splits import SEED
 
 DEFAULTS = dict(hidden=128, layers=2, event_dim=32, input_dim=64, static_dim=4, dropout=0.2,
                 lr=2e-3, weight_decay=1e-4, batch_size=64, max_epochs=40, patience=5,
-                inner_val_frac=0.1, seed=0)
+                inner_val_frac=0.1, seed=0, drop=())
+
+# Input groups that `drop` can remove (input ablations). A dropped group is set to zero everywhere,
+# which is the same as deleting it: a constant input carries no information the network's biases
+# do not already have. "events" zeroes the event embedding (code 0 is padding), "static" maps both
+# static codes to the unseen-code embedding.
+INPUT_GROUPS = {
+    "timing": ["log_dt", "gap_at_floor", "gap_at_ceiling"],
+    "sensor_levels": list(HIST_SENSORS),
+    "sensor_z": list(ZSCORE_CHANNELS),
+    "sensors": list(HIST_SENSORS) + list(ZSCORE_CHANNELS),
+    "quality": ["n_missing", "n_spikes"],
+    "severity": ["severity"],
+    "position": ["position"],
+    "events": [],
+    "static": [],
+}
+
+
+def _drop_inputs(data, drop):
+    """Zero the dropped input groups of a SequenceData in place."""
+    unknown = set(drop) - set(INPUT_GROUPS)
+    if unknown:
+        raise ValueError(f"unknown input groups {sorted(unknown)}; choose from {sorted(INPUT_GROUPS)}")
+    cols = [CHANNELS.index(c) for g in drop for c in INPUT_GROUPS[g]]
+    if cols:
+        data.inputs[:, :, cols] = 0.0
+    if "events" in drop:
+        data.events[:] = 0
+    if "static" in drop:
+        data.static[:] = 0
 
 
 def _torch():
@@ -73,6 +104,7 @@ def gru_fit_predict(fold, **params):
     is_train_row = ~np.isin(seq_ids, val_seq)
     encoder = SequenceEncoder(fold.classes).fit(fold.clean[is_train_row])
     data = encoder.transform(fold.clean)
+    _drop_inputs(data, cfg["drop"])
     n_seq, T = data.events.shape
     K = len(fold.classes)
 

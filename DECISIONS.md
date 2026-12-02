@@ -346,6 +346,31 @@ Exploratory blends, with weights chosen on these same folds and so slightly opti
 
 **Would change if:** a small Transformer sweep (learning rate, depth, dropout; about 3 minutes per seed on the GPU) closes most of the gap, or D12's burn-in comparison, which D12 asks for attention models, favours a burn-in. A blend of the GRU with the trees should be tested with weights chosen on held-out folds (the ensemble stage).
 
+## D19. The GRU is re-established against the baselines, tuned to 256 units x 3 layers, and slimmed to four input groups
+
+**Re-established comparison** (`configs/compare/`, `python -m eventflow.compare_models`, `results/compare/model_comparison.csv`). Every baseline and the GRU were re-run on the merged code with all training rows, `test_like_plus`, fold seed 2210: the same 19,500 validation rows, so every difference is paired. Tuned trees (D16 settings) 1.4560; Stage 2 trees 1.4595 (reproduces run 98); logistic regression (C = 0.01) 1.5222; 3-gram 1.6412. GRU 128x2, 3-seed mean: 1.4265 without burn-in (D12), 1.4307 with burn-in 30, which beats the tuned trees by 0.0294 +- 0.0024 and 0.0253 +- 0.0023. A single GRU (1.4381, SD 0.0018 over seeds) also beats them on every seed.
+
+**Tuning** (`python -m eventflow.tune_gru`, `cluster/tune_gru.slurm`, study `results/tuning/tune_gru_no_burn_in`). Optuna (TPE, median pruner after 2 folds) over hidden size 64-256, 1-3 layers, dropout, learning rate, weight decay, embedding sizes and batch size; model seed 0; 80 trials (64 complete, 17 pruned). Trial 0, the old setting, reproduced 1.4362 exactly. Best (trial 75): 256 units, 3 layers, dropout 0.26, learning rate 7.0e-4, weight decay 2.6e-5, event embedding 32, input projection 32, batch 128, 1.4287; the eight best trials all agree on it.
+
+**Confirmation and size** (3 seeds each, paired against the old GRU's 3-seed mean). Tuned 256x3: 1.4224, -0.0041 +- 0.0012 (single-seed mean 1.4310 vs 1.4381). Larger networks with the same settings are worse: 256x4 1.4243 (+0.0019 +- 0.0008 vs 256x3), 384x3 1.4252 (+0.0028 +- 0.0009), 512x3 1.4266. Allowing 80 instead of 40 epochs gave bit-identical results (every fold's best epoch was at or before 40).
+
+**Decision.** The GRU setting is `configs/compare/gru_tuned_256x3_e40.yaml` (about 1.0 M parameters, no burn-in). It is the best model so far: 0.0336 +- 0.0025 better than the tuned trees. `models/gru.DEFAULTS` keeps the old values so earlier configs still reproduce.
+
+**Input ablations** (`configs/gru/drop_*.yaml`, `python -m eventflow.gru_inputs`, `results/gru/input_ablation.csv`). The adopted GRU re-run without one input group at a time (`models/gru.INPUT_GROUPS`), 3 seeds each, paired against the base's 3-seed mean (1.4224); change = Log Loss without the group minus the base. Clearly needed: event codes +0.2570 +- 0.0050, timing +0.0161 +- 0.0014, sensors (both kinds) +0.0145 +- 0.0015, of which the robust-scaled levels alone +0.0047 +- 0.0009, severity +0.0016 +- 0.0005. No measurable value: missing/spike counts +0.0005 +- 0.0002, sensor z-scores +0.0002 +- 0.0007 (they duplicate the levels), position -0.0003 +- 0.0002. The static codes hurt: -0.0017 +- 0.0007 without them (1.4207). Dropping the static codes, and the z-score, count and position channels, is the next GRU candidate; it must be confirmed as one combined run, since the separate changes are not additive by construction.
+
+**Slim GRU** (`configs/gru/{slim,fresh_*}.yaml`, `python -m eventflow.gru_slim`, `results/gru/slim_comparison.csv`). 3-seed means, each paired against the adopted GRU on identical rows. Project folds (seed 2210): without static codes 1.4207 (-0.0017 +- 0.0007), slim (without static codes, sensor z-scores, missing/spike counts and position) 1.4207 (-0.0017 +- 0.0008). Because both were chosen on these folds, they were re-scored on fresh folds (seed 2026), where the adopted GRU scores 1.4262: without static codes 1.4250 (-0.0011 +- 0.0007), slim 1.4248 (-0.0014 +- 0.0008). The gain is small, about 1.5-2 standard errors on each fold set, but it has the same sign and similar size on both. **Decision:** the GRU setting becomes `configs/gru/slim.yaml`: it scores at least as well as either alternative on both fold sets and uses four fewer input groups (event codes, timing, robust-scaled sensor levels and severity remain).
+
+**Runs.** Logged as runs 174–239 (`compare/baselines`, `compare/gru`, `gru/inputs`, `gru/slim`). They were numbered 154–219 on the HPC and renumbered when this line of work was merged after D16–D18, as `cluster/merge_runs.py` does.
+
+**How this fits with D16–D18** (written at the merge; the two lines of work ran in parallel from D15):
+
+- *Trees.* The `compare/` tree score (1.4560) uses the D16 settings rounded to two or three digits (`configs/compare/hgb_tuned.yaml`); the confirmed model with the exact settings is run 160 (1.4547, `configs/hgb_stage3.yaml`). The gaps above are therefore about 0.001 larger than against the confirmed trees.
+- *Logistic regression.* `configs/compare/logreg.yaml` uses C = 0.01 (1.5222), chosen on the sample before the full sweep. D17 settled on C = 0.1 (1.5201, `configs/logreg_stage2.yaml`).
+- *Transformer.* D18 compared the Transformer against the old 128x2 GRU (1.4265). Against the slim GRU (1.4207) its gap is about 0.028, not 0.022, measured unpaired across the two logs; a paired comparison needs the slim GRU's out-of-fold predictions next to D18's. The Transformer has not been tuned, while the GRU now has.
+- *Configs.* The GRU settings for later stages are `configs/gru/slim.yaml`. `configs/stage4/gru.yaml` stays as the D18 reference (the old GRU). The `drop` option lives in `models/gru.py` only; `models/transformer.py` does not support it.
+
+**Would change if:** a tuned Transformer closes the gap, or a blend chosen on held-out folds beats the slim GRU alone.
+
 ---
 
 ## Log of runs behind these decisions
@@ -369,3 +394,6 @@ Exploratory blends, with weights chosen on these same folds and so slightly opti
 | `tuning/confirm` (runs 158–161; search trials in `results/tuning/`) | `sbatch slurm/tune_hgb.sh`, then `sbatch slurm/confirm_tuning.sh` |
 | `models/logreg` (runs 154–157) | `sbatch slurm/logreg.sh` |
 | `models/transformer`, `models/gru` | `sbatch -J <name> slurm/sequence_model.sh configs/stage4/<name>.yaml` (3 seeds each) |
+| `compare/baselines`, `compare/gru` | `sbatch cluster/run_configs.slurm configs/compare/*.yaml[:seed]`, compared by `python -m eventflow.compare_models` |
+| `gru/inputs` (tuning trials in `results/tuning/tune_gru_no_burn_in*`) | `sbatch cluster/tune_gru.slurm`; `sbatch cluster/run_configs.slurm configs/gru/drop_*.yaml:{0,1,2}`, compared by `python -m eventflow.gru_inputs` |
+| `gru/slim` | `sbatch cluster/run_configs.slurm configs/gru/{slim,fresh_base,fresh_drop_static,fresh_slim}.yaml:{0,1,2}`, compared by `python -m eventflow.gru_slim` |

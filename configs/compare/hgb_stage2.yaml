@@ -1,0 +1,5 @@
+experiment: compare/baselines
+model: hgb
+features: eight history groups (DECISIONS.md D10), all rows
+params: {groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend], max_iter: 1000}
+notes: "gradient boosting at the end of Stage 2 (same model as run 98)"
