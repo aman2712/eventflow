@@ -1,5 +1,5 @@
-description: "Regularisation strength of the logistic regression: C from 0.001 to 1."
-base: models/logreg.yaml
+description: "Penalty strength for the logistic regression. C from 0.001 to 1."
+base: logreg
 reference: C_0.1
 variants:
   C_0.001: {params.C: 0.001}

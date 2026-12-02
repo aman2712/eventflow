@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The one Slurm job: runs `python -m eventflow <arguments>` from the repo root on the cluster.
+# The one Slurm job: runs an eventflow command from the repo root on the cluster.
 # In a job array, each array task runs task $SLURM_ARRAY_TASK_ID of the study.
 # Submit it with `make hpc` (Makefile), which sizes the array and adds a GPU when asked, e.g.
-#   make hpc STUDY=configs/studies/gru_inputs.yaml GPU=1
+#   make hpc STUDY=gru_inputs GPU=1
 # or by hand from the repo root on the cluster:
-#   sbatch --array=0-29 --gres=gpu:1 cluster/job.slurm study configs/studies/gru_inputs.yaml
+#   sbatch --array=0-29 --gres=gpu:1 cluster/job.slurm study gru_inputs
 #
 # Student QOS on ws-ia: 2 running jobs, about 64 GB of memory and 24-32 CPUs per user; more wait in the queue.
 #SBATCH --job-name=eventflow

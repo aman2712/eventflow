@@ -1,21 +1,21 @@
-description: "Every baseline and the GRU re-run on the same rows, then the tuned GRU (tuning_gru) and larger versions of it. Three seeds per GRU."
-base: models/earlier/gru_128x2.yaml
+description: "Every baseline and the GRU on the same rows. Then the tuned GRU (tuning_gru) and larger versions of it, three seeds each."
+base: earlier/gru_128x2
 seeds: [0, 1, 2]
 reference: hgb_tuned_rounded
 variants:
-  prior: {base: models/prior.yaml, seeds: [null]}
-  transition_table: {base: models/transition_table.yaml, seeds: [null]}
-  ngram3: {base: models/ngram3.yaml, seeds: [null]}
-  logreg_C_0.01: {base: models/logreg.yaml, params.C: 0.01, seeds: [null]}
-  hgb_stage2: {base: models/earlier/hgb_stage2.yaml, seeds: [null]}
+  prior: {base: prior, seeds: [null]}
+  transition_table: {base: transition_table, seeds: [null]}
+  ngram3: {base: ngram3, seeds: [null]}
+  logreg_C_0.01: {base: logreg, params.C: 0.01, seeds: [null]}
+  hgb_stage2: {base: earlier/hgb_stage2, seeds: [null]}
   hgb_tuned_rounded:
-    base: models/hgb.yaml
+    base: hgb
     params.hgb: {learning_rate: 0.033, max_leaf_nodes: 33, min_samples_leaf: 246, l2_regularization: 9.7, max_features: 0.52}
     seeds: [null]
   gru_burn_in_30: {burn_in: 30}
   gru_no_burn_in: {}
-  gru_256x3: {base: models/earlier/gru_256x3.yaml}
-  gru_256x3_80_epochs: {base: models/earlier/gru_256x3.yaml, params.max_epochs: 80}
-  gru_384x3: {base: models/earlier/gru_256x3.yaml, params.hidden: 384, params.max_epochs: 80}
-  gru_512x3: {base: models/earlier/gru_256x3.yaml, params.hidden: 512, params.max_epochs: 80}
-  gru_256x4: {base: models/earlier/gru_256x3.yaml, params.layers: 4, params.max_epochs: 80}
+  gru_256x3: {base: earlier/gru_256x3}
+  gru_256x3_80_epochs: {base: earlier/gru_256x3, params.max_epochs: 80}
+  gru_384x3: {base: earlier/gru_256x3, params.hidden: 384, params.max_epochs: 80}
+  gru_512x3: {base: earlier/gru_256x3, params.hidden: 512, params.max_epochs: 80}
+  gru_256x4: {base: earlier/gru_256x3, params.layers: 4, params.max_epochs: 80}

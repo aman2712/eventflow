@@ -11,7 +11,7 @@ needs the inputs prepared in ways the trees do not:
                         training median, plus one indicator column each
 
 Every step is fitted on the fold's training rows only. C, the inverse L2 strength, is the one
-hyperparameter tuned (configs/studies/logreg_strength.yaml).
+hyperparameter tuned (study `logreg_strength`).
 """
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer

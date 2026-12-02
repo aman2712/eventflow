@@ -1,5 +1,5 @@
-description: "A small grid of gradient-boosting settings (candidate 0 is the defaults) on the selected and the full group sets, 120,000 rows per fold. Each candidate is compared with candidate 0 on the same groups."
-base: models/earlier/hgb_d8.yaml
+description: "A small grid of tree settings. Candidate 0 is the defaults; each runs on the selected and the full group sets, 120,000 rows per fold."
+base: earlier/hgb_d8
 reference: selected_c0
 variants:
   selected_c0: {}

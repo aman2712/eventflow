@@ -15,15 +15,16 @@ task runs all of them and then writes the study's tables.
 from pathlib import Path
 
 from . import compare, error_analysis, generation, selection, submission, tuning, validation_design
-from .config import load_yaml
+from .config import find_config, load_yaml
 
 KINDS = {"compare": compare, "selection": selection, "tuning": tuning, "validation_design": validation_design,
          "generation": generation, "error_analysis": error_analysis,
          "submission": submission}
 
 
-def load_study(path):
-    """(study name, spec, module of its kind)."""
+def load_study(name):
+    """(study name, spec, module of its kind) for a study named like `gru_inputs` (or a path to its file)."""
+    path = find_config(name, "studies")
     spec = load_yaml(path)
     kind = spec.get("kind", "compare")
     if kind not in KINDS:
@@ -31,8 +32,8 @@ def load_study(path):
     return Path(path).stem, spec, KINDS[kind]
 
 
-def run_study(path, task=None, sample=None, report=False):
-    name, spec, kind = load_study(path)
+def run_study(study, task=None, sample=None, report=False):
+    name, spec, kind = load_study(study)
     if report:
         if kind is not tuning:
             raise ValueError("--report is for tuning studies")
@@ -43,6 +44,6 @@ def run_study(path, task=None, sample=None, report=False):
     return kind.run_study(name, spec, task, sample)
 
 
-def task_count(path):
-    _, spec, kind = load_study(path)
+def task_count(study):
+    _, spec, kind = load_study(study)
     return kind.task_count(spec)

@@ -1,4 +1,4 @@
-description: "logistic regression on the eight history feature groups, C = 0.1 (logreg_strength study)"
+description: "Logistic regression on the eight history feature groups. C = 0.1 (logreg_strength)."
 model: logreg
 params:
   groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend]

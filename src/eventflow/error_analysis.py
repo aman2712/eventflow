@@ -1,8 +1,8 @@
 """Error analysis of the final model, from the saved predictions of a comparison study.
 
-A study with `kind: error_analysis` (configs/studies/error_analysis.yaml):
+A study with `kind: error_analysis` (`eventflow study error_analysis`):
 
-  study         the comparison study whose runs are analysed (path relative to configs/)
+  study         the comparison study whose runs are analysed, by name (e.g. `final_models`)
   model         the variant analysed (its seeds are averaged, as in the comparison table)
   compare_with  a variant scored on the same rows, compared row by row (optional)
 
@@ -26,12 +26,12 @@ import numpy as np
 import pandas as pd
 
 from .compare import runs, seed_means
-from .config import load_yaml
+from .config import find_config, load_yaml
 from .data import CUT_FROM_END, EVENT, IDX, SEQ_ID, TIME
 from .experiment import training_data
 from .features.history import event_vocabulary, short_name
 from .metrics import log_loss, nll
-from .paths import CONFIG_DIR, ERROR_ANALYSIS_DIR
+from .paths import ERROR_ANALYSIS_DIR
 
 CONFIDENCE_BINS = 10
 TOP_CONFUSIONS = 15
@@ -70,13 +70,13 @@ def task_count(spec):
 
 def saved_predictions(spec, sample=None):
     """{variant: seed-averaged predictions} for the analysed variants; fails if any run is missing."""
-    study_path = CONFIG_DIR / spec["study"]
+    study_path = find_config(spec["study"], "studies")
     wanted = {spec["model"], spec.get("compare_with")} - {None}
     todo = [(v, r) for v, r in runs(study_path.stem, load_yaml(study_path), sample) if v in wanted]
     missing = sorted({r.name for _, r in todo if not r.done})
     if missing:
         raise RuntimeError(f"these runs have not been done yet, so there is nothing to analyse: {missing}. "
-                           f"Run `python -m eventflow study {spec['study']}` first (configs/ is the base folder).")
+                           f"Run `eventflow study {study_path.stem}` first.")
     if not todo or {v for v, _ in todo} != wanted:
         raise ValueError(f"{sorted(wanted)} are not all variants of {spec['study']}")
     return seed_means(todo)

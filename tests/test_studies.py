@@ -58,7 +58,7 @@ def test_overrides_replace_one_value_and_leave_the_base_alone():
 
 
 def test_base_configs_are_replaced_key_by_key_and_unknown_keys_fail():
-    cfg = resolve({"base": "models/gru.yaml", "burn_in": 30})
+    cfg = resolve({"base": "gru", "burn_in": 30})
     assert cfg["model"] == "gru" and cfg["burn_in"] == 30 and cfg["params"]["hidden"] == 256
     with pytest.raises(ValueError, match="unknown config keys"):
         resolve({"model": "hgb", "burnin": 30})
@@ -69,11 +69,11 @@ def test_base_configs_are_replaced_key_by_key_and_unknown_keys_fail():
 
 
 def test_variants_do_not_inherit_the_base_description():
-    assert "description" not in variant_config({"base": "models/gru.yaml"}, {})
+    assert "description" not in variant_config({"base": "gru"}, {})
 
 
 def test_fingerprints_depend_on_settings_not_on_descriptions():
-    cfg = load_config(CONFIG_DIR / "models" / "hgb.yaml")
+    cfg = load_config("hgb")
     same = with_overrides(cfg, {"description": "another text", "calibrate": True})
     assert fingerprint(cfg)[0] == fingerprint(same)[0]
     assert fingerprint(cfg)[0] != fingerprint(with_overrides(cfg, {"burn_in": 60}))[0]
@@ -81,7 +81,7 @@ def test_fingerprints_depend_on_settings_not_on_descriptions():
 
 
 def test_a_run_is_logged_once_and_then_reused(isolated_results):
-    cfg = load_config(CONFIG_DIR / "models" / "ngram3.yaml")
+    cfg = load_config("ngram3")
     first = run(Run("check/ngram3", cfg, sample=120))
     again = run(Run("check/ngram3 under another name", cfg, sample=120))
     assert np.array_equal(first.P, again.P)
@@ -89,14 +89,14 @@ def test_a_run_is_logged_once_and_then_reused(isolated_results):
 
 
 def test_calibrated_runs_log_a_second_row(isolated_results):
-    run(Run("check/calibrated", with_overrides(load_config(CONFIG_DIR / "models" / "prior.yaml"), {"calibrate": True}),
+    run(Run("check/calibrated", with_overrides(load_config("prior"), {"calibrate": True}),
             sample=120))
     rows = list(csv.DictReader(open(isolated_results)))
     assert [r["model"] for r in rows] == ["ngram", "ngram+temperature"]
 
 
 def test_a_comparison_study_writes_paired_differences(isolated_results, tmp_path):
-    spec = {"base": "models/ngram3.yaml", "reference": "order_3",
+    spec = {"base": "ngram3", "reference": "order_3",
             "variants": {"order_3": {}, "order_1": {"params.order": 1}, "fresh": {"fold_seed": 2026, "vs": "fresh"}},
             "blends": {"mix": {"order_3": 0.5, "order_1": 0.5}}}
     table = compare.run_study("check", spec, sample=120).set_index("variant")
@@ -106,14 +106,32 @@ def test_a_comparison_study_writes_paired_differences(isolated_results, tmp_path
 
 
 def test_variants_on_other_rows_need_their_own_reference(isolated_results):
-    spec = {"base": "models/ngram3.yaml", "variants": {"a": {}, "fresh": {"fold_seed": 2026}}}
+    spec = {"base": "ngram3", "variants": {"a": {}, "fresh": {"fold_seed": 2026}}}
     with pytest.raises(ValueError, match="different rows"):
         compare.run_study("check", spec, sample=120)
 
 
 def test_one_task_runs_one_run(isolated_results):
-    spec = {"base": "models/ngram3.yaml", "variants": {"a": {}, "b": {"params.order": 1}}}
+    spec = {"base": "ngram3", "variants": {"a": {}, "b": {"params.order": 1}}}
     assert compare.task_count(spec) == 2
     compare.run_study("check", spec, task=1, sample=120)
     rows = pd.read_csv(isolated_results)
     assert rows.experiment.tolist() == ["check/b"]
+
+
+def test_configs_and_studies_are_found_by_name():
+    from eventflow.config import find_config
+    assert find_config("gru", "models").name == "gru.yaml"
+    assert find_config("earlier/gru_128x2", "models").parent.name == "earlier"
+    assert load_study("gru_inputs")[0] == "gru_inputs"
+    with pytest.raises(ValueError, match="choose from: .*gru_inputs"):
+        find_config("gru_input", "studies")
+
+
+def test_the_command_line_lists_and_counts(capsys):
+    from eventflow.cli import main
+    main(["list"])
+    listed = capsys.readouterr().out
+    assert "gru_inputs" in listed and "earlier/gru_128x2" in listed
+    main(["study", "gru_inputs", "--tasks"])
+    assert capsys.readouterr().out.strip() == "30"

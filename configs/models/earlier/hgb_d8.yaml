@@ -1,4 +1,4 @@
-description: "the first selected classical model: groups current, counts, recency on 120,000 rows per fold"
+description: "The first selected trees: current, counts, recency. Trained on 120,000 rows per fold."
 model: hgb
 params: {groups: [current, counts, recency]}
 max_fit_rows: 120000

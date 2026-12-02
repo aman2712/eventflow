@@ -6,7 +6,7 @@ import yaml
 import eventflow.error_analysis as error_analysis
 from eventflow import compare
 
-STUDY = {"base": "models/ngram3.yaml", "variants": {"trigram": {}, "transitions": {"params.order": 1}}}
+STUDY = {"base": "ngram3", "variants": {"trigram": {}, "transitions": {"params.order": 1}}}
 
 
 @pytest.fixture

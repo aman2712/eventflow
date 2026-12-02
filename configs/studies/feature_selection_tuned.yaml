@@ -1,6 +1,6 @@
 kind: selection
-description: "Feature-group selection again, at the best settings of the hgb_settings_grid study (candidate 10)."
-base: models/hgb.yaml
+description: "Feature selection again, at tuned tree settings. Uses the best settings of hgb_settings_grid (candidate 10)."
+base: hgb
 set:
   params: {max_iter: 1000, hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0,
                                  max_features: 0.5}}

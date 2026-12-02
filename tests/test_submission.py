@@ -11,7 +11,7 @@ from eventflow.data import SEQ_ID, first_sequences, load_test
 
 from conftest import K, small
 
-STUDY = {"base": "models/ngram3.yaml", "variants": {"trigram": {}, "transitions": {"params.order": 1}}}
+STUDY = {"base": "ngram3", "variants": {"trigram": {}, "transitions": {"params.order": 1}}}
 
 
 def test_the_final_fold_trains_on_training_sequences_and_predicts_each_test_prefix_once():

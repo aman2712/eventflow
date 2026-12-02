@@ -36,7 +36,7 @@ class GroupScorer:
     def result(self, groups):
         cfg = with_overrides(self.cfg, {"params.groups": list(groups)})
         name = f"{self.study}/{self.tag}{'+'.join(groups)}"
-        return run(Run(name, cfg, self.sample, f"python -m eventflow study configs/studies/{self.study}.yaml"))
+        return run(Run(name, cfg, self.sample, f"eventflow study {self.study}"))
 
     def logloss(self, groups):
         return self.result(groups).logloss

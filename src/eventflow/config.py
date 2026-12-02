@@ -8,8 +8,11 @@ A model config has these keys (only `model` is required):
   cleaner       keyword arguments of cleaning.Cleaner
   calibrate     true: also log cross-fitted temperature scaling of the predictions
   description   what the run is, for the run log
-  base          another config (path relative to configs/) this one starts from; every key
-                written here replaces the base's value for that key
+  base          the name of another model config this one starts from (e.g. `gru` or
+                `earlier/gru_128x2`); every key written here replaces the base's value for that key
+
+Model configs live in configs/models/ and studies in configs/studies/; both are named by their
+path inside that folder, without `.yaml` (find_config).
 
 Overrides are {dotted key: value} pairs that replace one value deep inside a config, e.g.
 {"params.hgb.learning_rate": 0.05, "burn_in": None}.
@@ -31,6 +34,25 @@ VARIANT_KEYS = {"base", "vs", "seeds"}  # study variant keys that are not config
 KEYS = {"model", "params", "cleaner", "calibrate", "description", "base", *CV_KEYS}
 
 
+def find_config(name, folder):
+    """The file of a config named like `gru` or `earlier/gru_128x2` in configs/<folder>/.
+
+    An existing .yaml path is accepted as it is, so a study or test can point at a file elsewhere.
+    """
+    if str(name).endswith(".yaml") and Path(name).exists():
+        return Path(name)
+    path = CONFIG_DIR / folder / f"{name}.yaml"
+    if not path.exists():
+        raise ValueError(f"no config called {name!r} in configs/{folder}/; choose from: {', '.join(available(folder))}")
+    return path
+
+
+def available(folder):
+    """Names of every config in configs/<folder>/."""
+    root = CONFIG_DIR / folder
+    return sorted(str(p.relative_to(root).with_suffix("")) for p in root.rglob("*.yaml"))
+
+
 def load_yaml(path):
     path = Path(path)
     return yaml.safe_load(path.read_text()) or {}
@@ -40,7 +62,7 @@ def resolve(spec):
     """A complete model config from a mapping that may name a `base` config."""
     spec = dict(spec)
     base = spec.pop("base", None)
-    cfg = {**resolve(load_yaml(CONFIG_DIR / base)), **spec} if base else spec
+    cfg = {**resolve(load_yaml(find_config(base, "models"))), **spec} if base else spec
     unknown = set(cfg) - KEYS
     if unknown:
         raise ValueError(f"unknown config keys {sorted(unknown)}; allowed: {sorted(KEYS)}")
@@ -56,8 +78,9 @@ def _check_params(cfg):
         raise ValueError(f"{cfg['model']} has no parameters {sorted(unknown)}; it takes {sorted(parameters(cfg['model']))}")
 
 
-def load_config(path):
-    return resolve(load_yaml(path))
+def load_config(name):
+    """A model config by name (`gru`) or by path."""
+    return resolve(load_yaml(find_config(name, "models")))
 
 
 def with_overrides(cfg, overrides):

@@ -1,6 +1,6 @@
 """The validation-design study: which local validation scheme should model selection use?
 
-A study with `kind: validation_design` (configs/studies/validation_design.yaml). About 15-20
+A study with `kind: validation_design` (`eventflow study validation_design`). About 15-20
 minutes on a laptop CPU.
 
 The brief asks for model selection on splits built from the training data, with the test labels
@@ -46,7 +46,7 @@ N_FIT = 120_000                # training rows per fold for the boosted models
 MAX_ALL_TRANSITIONS = 60_000   # cap on scored rows for the all_transitions scheme (random subset)
 ADVERSARIAL_POINTS = 20_000
 ADVERSARIAL_REPEATS = 3
-COMMAND = "python -m eventflow study configs/studies/validation_design.yaml"
+COMMAND = "eventflow study validation_design"
 STUDY_GROUPS = ["current", "lags", "counts", "recency", "time", "sensor_change", "sensor_baseline"]
 NGRAM_ORDERS = (1, 2, 3, 4)
 

@@ -1,8 +1,8 @@
 """The final predictions: a blend of two models, trained on all the training data, scored once on the test set.
 
-A study with `kind: submission` (configs/studies/submission.yaml):
+A study with `kind: submission` (`eventflow study submission`):
 
-  study    the comparison study whose variants are blended (path relative to configs/); its runs'
+  study    the comparison study whose variants are blended, by name (e.g. `final_models`); its runs'
            saved validation predictions choose the weight, and its configs and seeds are refitted
   blend    [main, other]: the blend is w * main + (1 - w) * other, both averaged over their seeds
   weight_step   the grid of weights tried (default 0.05)
@@ -24,13 +24,13 @@ import numpy as np
 import pandas as pd
 
 from .compare import runs, seed_means
-from .config import cv_settings, fingerprint, load_yaml, model_function
+from .config import cv_settings, find_config, fingerprint, load_yaml, model_function
 from .cv import make_final_fold
 from .data import SEQ_ID, first_sequences, load_test
 from .experiment import training_data
 from .features.history import event_vocabulary
 from .metrics import log_loss, log_loss_se
-from .paths import CONFIG_DIR, PREDICTIONS_DIR, RESULTS_DIR, RUN_LOG, SAMPLE_RUN_LOG
+from .paths import PREDICTIONS_DIR, RESULTS_DIR, RUN_LOG, SAMPLE_RUN_LOG
 from .tracking import log_experiment
 
 SUBMISSION_DIR = RESULTS_DIR / "predictions"
@@ -139,14 +139,14 @@ def score_on_test(study, spec, probabilities, ids, classes, w, sample=None):
                      "accuracy": float((P.argmax(1) == y).mean()), "n_test": len(y)})
         log_experiment(f"{study}/{name}", name, description, "test set (final evaluation)", loss, len(y), se, "",
                        params=json.dumps({"blend_weight": w, "blend": spec["blend"]}),
-                       code=f"python -m eventflow study configs/studies/{study}.yaml",
+                       code=f"eventflow study {study}",
                        notes="trained on all training sequences; the test labels are used here only",
                        log_path=RUN_LOG if sample is None else SAMPLE_RUN_LOG)
     return pd.DataFrame(rows)
 
 
 def _comparison(spec):
-    path = CONFIG_DIR / spec["study"]
+    path = find_config(spec["study"], "studies")
     return path.stem, load_yaml(path)
 
 
