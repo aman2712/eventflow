@@ -1,0 +1,11 @@
+description: "Is a slimmer GRU better? The tuned GRU without the static codes, and without the four input groups that did not help (gru_inputs). Chosen on the project folds, so also scored on fresh folds."
+base: models/earlier/gru_256x3.yaml
+seeds: [0, 1, 2]
+reference: all_inputs
+variants:
+  all_inputs: {}
+  without_static: {params.drop: [static]}
+  slim: {base: models/gru.yaml}
+  all_inputs_fresh: {fold_seed: 2026, vs: all_inputs_fresh}
+  without_static_fresh: {params.drop: [static], fold_seed: 2026, vs: all_inputs_fresh}
+  slim_fresh: {base: models/gru.yaml, fold_seed: 2026, vs: all_inputs_fresh}

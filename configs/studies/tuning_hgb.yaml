@@ -1,0 +1,14 @@
+kind: tuning
+description: "Optuna search over five gradient-boosting settings on the eight history groups, all rows. The first trial is the settings used before."
+base: models/earlier/hgb_stage2.yaml
+search:
+  params.hgb.learning_rate: {low: 0.03, high: 0.2, log: true}
+  params.hgb.max_leaf_nodes: {low: 15, high: 255, log: true, int: true}
+  params.hgb.min_samples_leaf: {low: 20, high: 2000, log: true, int: true}
+  params.hgb.l2_regularization: {low: 0.001, high: 30.0, log: true}
+  params.hgb.max_features: {low: 0.2, high: 1.0}
+first_trial: {params.hgb.learning_rate: 0.06, params.hgb.max_leaf_nodes: 31, params.hgb.min_samples_leaf: 80,
+              params.hgb.l2_regularization: 1.0, params.hgb.max_features: 1.0}
+trials: 60
+hours: 22
+workers: 2

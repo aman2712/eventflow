@@ -1,0 +1,43 @@
+"""A study is a YAML file in configs/studies/; its `kind` says what it does:
+
+  compare            variants of a model config on identical rows (compare.py), the default
+  selection          feature-group selection for the classical model (selection.py)
+  tuning             hyperparameter search with Optuna (tuning.py)
+  validation_design  which validation scheme to select models on (validation_design.py)
+
+Each kind provides run_study(name, spec, task, sample) and task_count(spec). A study's work splits
+into task_count(spec) independent tasks; `task` runs one of them (one Slurm array task), and no
+task runs all of them and then writes the study's tables.
+"""
+from pathlib import Path
+
+from . import compare, selection, tuning, validation_design
+from .config import load_yaml
+
+KINDS = {"compare": compare, "selection": selection, "tuning": tuning, "validation_design": validation_design}
+
+
+def load_study(path):
+    """(study name, spec, module of its kind)."""
+    spec = load_yaml(path)
+    kind = spec.get("kind", "compare")
+    if kind not in KINDS:
+        raise ValueError(f"{path}: unknown kind {kind!r}; choose from {sorted(KINDS)}")
+    return Path(path).stem, spec, KINDS[kind]
+
+
+def run_study(path, task=None, sample=None, report=False):
+    name, spec, kind = load_study(path)
+    if report:
+        if kind is not tuning:
+            raise ValueError("--report is for tuning studies")
+        return tuning.run_study(name, spec, report=True)
+    count = kind.task_count(spec)
+    if task is not None and not 0 <= task < count:
+        raise ValueError(f"{name} has tasks 0-{count - 1}, not {task}")
+    return kind.run_study(name, spec, task, sample)
+
+
+def task_count(path):
+    _, spec, kind = load_study(path)
+    return kind.task_count(spec)

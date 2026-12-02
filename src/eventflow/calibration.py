@@ -1,4 +1,4 @@
-"""Temperature scaling of out-of-fold probabilities (DECISIONS.md D6 and D11).
+"""Temperature scaling of out-of-fold probabilities.
 
 A model's probabilities P are rescaled as softmax(log P / T). T > 1 softens over-confident
 predictions, T < 1 sharpens under-confident ones; T = 1 changes nothing. Ranking is unchanged,

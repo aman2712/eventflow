@@ -1,5 +1,0 @@
-experiment: features/data_size
-model: hgb
-features: selected groups (DECISIONS.md D8)
-params: {groups: [current, counts, recency], max_iter: 1000}
-notes: "audit of D8: selected groups trained on every eligible row instead of a 120,000-row sample"

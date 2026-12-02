@@ -1,0 +1,12 @@
+description: "The second deep architecture: the causal Transformer against the first GRU, both at near-default settings, three seeds each, with blends."
+base: models/earlier/gru_128x2.yaml
+set: {calibrate: true}
+seeds: [0, 1, 2]
+reference: gru
+variants:
+  gru: {}
+  transformer: {base: models/transformer.yaml}
+  hgb: {base: models/hgb.yaml, calibrate: false, seeds: [null]}
+blends:
+  gru_and_transformer: {gru: 0.8, transformer: 0.2}
+  gru_and_hgb: {gru: 0.8, hgb: 0.2}

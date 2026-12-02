@@ -4,7 +4,7 @@ Where the GRU (models/gru.py) carries one running summary of the past, the Trans
 every position look back at each earlier event directly and learn which ones matter (e.g. the
 last RECOVERY 40 steps ago). Same inputs as the GRU, so the comparison is about architecture:
 
-  input      event embedding + projected sequence channels (sequences.py, which include the
+  input      event embedding + projected sequence channels (features/sequences.py, which include the
              position) + static embeddings, projected to d_model
   encoder    `layers` pre-norm Transformer blocks (`heads` attention heads, feed-forward width
              `ff`) under a causal mask: position p attends only to positions <= p. Sequences are
@@ -12,17 +12,15 @@ last RECOVERY 40 steps ago). Same inputs as the GRU, so the comparison is about 
   order      ALiBi (Press et al., 2022): each head's attention score to an event k steps back is
              lowered by slope_h * k, with slopes 2^(-8h/heads) (1/4 to 1/256 for 4 heads). Every head starts out
              favouring recent events, the steep ones strongly and the shallow ones barely, and
-             learns from there. The EDA found the useful memory fades with distance (EDA.md
-             section 4). A learned position embedding instead let the model memorise its
-             training sequences (DECISIONS.md D18).
+             learns from there. The EDA found that useful memory fades with distance. A
+             learned position embedding instead let the model memorise its training sequences
+             (on an 800-sequence sample its training loss kept falling while held-out loss
+             stalled at 1.71, against 1.54 with ALiBi).
   head       LayerNorm, dropout, linear: logits for the next event at every position
 
 Training and scoring are shared with every sequence model (models/sequence_training.py).
-Runner adapter: transformer_fit_predict(fold, **params), registered as "transformer".
 """
-from functools import partial
-
-from .sequence_training import fit_predict_sequences, split_params
+from .sequence_training import sequence_model
 
 ARCHITECTURE = dict(d_model=128, heads=4, layers=3, ff=256, event_dim=32, input_dim=64, static_dim=4, dropout=0.1)
 
@@ -85,7 +83,4 @@ def build_transformer(n_classes, n_channels, static_sizes, d_model, heads, layer
     return CausalTransformer()
 
 
-def transformer_fit_predict(fold, **params):
-    """Runner adapter (see evaluate.py). params: ARCHITECTURE and sequence_training.TRAINING_DEFAULTS keys."""
-    architecture, training = split_params(params, ARCHITECTURE)
-    return fit_predict_sequences(fold, partial(build_transformer, **architecture), training, "transformer")
+transformer_fit_predict = sequence_model(build_transformer, ARCHITECTURE, "transformer")

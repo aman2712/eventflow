@@ -1,0 +1,8 @@
+description: "Regularisation strength of the logistic regression: C from 0.001 to 1."
+base: models/logreg.yaml
+reference: C_0.1
+variants:
+  C_0.001: {params.C: 0.001}
+  C_0.01: {params.C: 0.01}
+  C_0.1: {}
+  C_1: {params.C: 1.0}

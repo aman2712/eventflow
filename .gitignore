@@ -1,7 +1,9 @@
 # data and large artifacts
 data/
-outputs/
 AI2210_EventFlow_Dataset.zip
+
+# notes and superseded material kept locally, out of the repo
+archive/
 
 # python
 __pycache__/
@@ -26,6 +28,12 @@ results/oof/
 # HPC job logs (make hpc-logs / hpc-pull)
 logs/
 results/experiments.lock
+
+# runs on a sample of the data (--sample N)
+results/experiments_sample.csv
+results/experiments_sample.lock
+results/studies/*_sample*
+results/validation_design/sample*/
 
 # Optuna study storage (results/tuning/*_trials.csv is the record)
 results/tuning/*.journal

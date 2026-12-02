@@ -1,0 +1,3 @@
+description: "training prior: the share of each next event in the training targets"
+model: ngram
+params: {order: 0, beta: 8.0}

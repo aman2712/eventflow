@@ -1,7 +1,0 @@
-experiment: features/cleaning
-model: hgb
-features: selected groups (DECISIONS.md D8)
-params: {groups: [current, counts, recency]}
-max_fit_rows: 120000
-cleaner: {spike_z: .inf}
-notes: "ablation of D4: sensor spikes are kept instead of being set to missing"

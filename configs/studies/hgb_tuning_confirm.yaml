@@ -1,0 +1,8 @@
+description: "Does the tuned gradient boosting (tuning_hgb) beat the earlier settings on folds the search never saw?"
+base: models/earlier/hgb_stage2.yaml
+reference: stage2
+variants:
+  stage2: {}
+  tuned: {base: models/hgb.yaml}
+  stage2_fresh: {fold_seed: 2026, vs: tuned_fresh}
+  tuned_fresh: {base: models/hgb.yaml, fold_seed: 2026, vs: stage2_fresh}

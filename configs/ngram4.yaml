@@ -1,4 +1,0 @@
-experiment: baseline
-model: ngram
-features: last 4 events
-params: {order: 4, beta: 8.0}

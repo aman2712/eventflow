@@ -1,0 +1,6 @@
+description: "logistic regression on the eight history feature groups, C = 0.1 (logreg_strength study)"
+model: logreg
+params:
+  groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend]
+  C: 0.1
+  max_iter: 3000

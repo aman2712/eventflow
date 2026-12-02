@@ -1,0 +1,18 @@
+kind: tuning
+description: "Optuna search over the GRU's size, regularisation and optimiser settings, model seed 0. The first trial is the first GRU (128 x 2)."
+base: models/earlier/gru_128x2.yaml
+set: {params.seed: 0}
+search:
+  params.hidden: {choices: [64, 96, 128, 192, 256]}
+  params.layers: {low: 1, high: 3, int: true}
+  params.dropout: {low: 0.0, high: 0.5}
+  params.lr: {low: 0.0003, high: 0.006, log: true}
+  params.weight_decay: {low: 1.0e-6, high: 0.1, log: true}
+  params.event_dim: {choices: [16, 32, 64]}
+  params.input_dim: {choices: [32, 64, 128]}
+  params.batch_size: {choices: [32, 64, 128]}
+first_trial: {params.hidden: 128, params.layers: 2, params.dropout: 0.2, params.lr: 0.002, params.weight_decay: 0.0001,
+              params.event_dim: 32, params.input_dim: 64, params.batch_size: 64}
+trials: 80
+hours: 22
+workers: 2

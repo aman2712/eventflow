@@ -1,0 +1,1 @@
+{"hidden": 256, "layers": 3, "dropout": 0.26088808793318835, "lr": 0.0007043265133589689, "weight_decay": 2.577245983460375e-05, "event_dim": 32, "input_dim": 32, "batch_size": 128}
