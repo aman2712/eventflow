@@ -1,6 +1,0 @@
-experiment: stage3/deep_cleaning
-model: gru
-features: sequence channels (sequences.py) + event and static embeddings
-params: {hidden: 128, layers: 2, max_epochs: 40, patience: 5}
-calibrate: true
-notes: "GRU reference for the deep-model cleaning ablations (D2 burn-in 30, D4 spike handling on)"

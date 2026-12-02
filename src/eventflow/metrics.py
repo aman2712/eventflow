@@ -38,18 +38,8 @@ def log_loss_se(P, y):
 def paired_difference(P_a, P_b, y):
     """Mean and standard error of LL(a) - LL(b) on the same rows (negative = a is better).
 
-    Paired differences are much less noisy than comparing two independent scores, which is
-    how models should be compared on one validation set (AUDIT.md, 'Evaluation noise').
+    Both models are scored on the same rows, so most of the row-to-row noise cancels: the paired
+    standard error is several times smaller than the two scores' own standard errors.
     """
     d = nll(P_a, y) - nll(P_b, y)
     return float(d.mean()), float(d.std(ddof=1) / np.sqrt(len(d)))
-
-
-def per_class_nll(P, y, classes):
-    """Mean NLL and share of total loss for each true next-event class."""
-    import pandas as pd
-    v = nll(P, y)
-    df = pd.DataFrame({"true": np.asarray(classes)[np.asarray(y, int)], "nll": v})
-    out = df.groupby("true")["nll"].agg(n="size", mean_nll="mean")
-    out["share_of_loss"] = out["n"] * out["mean_nll"] / v.sum()
-    return out.sort_values("share_of_loss", ascending=False)

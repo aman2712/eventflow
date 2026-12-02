@@ -1,16 +1,9 @@
-"""Guards for the experiment log: parallel jobs (a Slurm array) must never share a run_id.
-
-Run from the repo root with:  python -m pytest tests -q
-"""
+"""Guards for the run log: parallel jobs (a Slurm array) must never share a run_id."""
 import csv
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-from eventflow.tracking import log_experiment  # noqa: E402
+from eventflow.tracking import log_experiment
 
 
 def _log_one(log_path, i):

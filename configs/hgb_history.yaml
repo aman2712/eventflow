@@ -1,5 +1,0 @@
-experiment: baseline
-model: hgb
-features: history groups from the audit phase
-params: {groups: [current, lags, counts, recency, time, sensor_change, sensor_baseline]}
-max_fit_rows: 120000

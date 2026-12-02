@@ -29,7 +29,7 @@ def context_matrix(events, positions, order):
 
 
 def ngram_fit_predict(fold, order=3, beta=8.0):
-    """Runner adapter (see evaluate.py). order=0 is the training-prior baseline."""
+    """Model function for cv.cross_validate. order=0 is the training prior, order=1 the transition table."""
     C = context_matrix(fold.ev, fold.pos, order)
     model = NGramModel(order, beta, len(fold.classes)).fit(C[fold.fit_rows], fold.y_fit)
     return model.predict_proba(C[fold.val_rows])

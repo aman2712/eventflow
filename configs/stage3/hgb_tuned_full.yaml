@@ -1,7 +1,0 @@
-experiment: stage3/hgb_final
-model: hgb
-features: all 10 default groups (features.GROUPS), tuned settings (D13)
-params: {max_iter: 1000, hgb: {max_features: 0.5, learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}}
-max_fit_rows: 120000
-calibrate: true
-notes: "tuned gradient boosting on the full feature set (best tuning result, results/stage3/tuning.csv)"

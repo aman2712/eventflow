@@ -1,7 +1,0 @@
-experiment: models/transformer
-model: transformer
-features: sequence channels (sequences.py) + event and static embeddings, ALiBi attention
-params: {d_model: 128, heads: 4, layers: 3, ff: 256, dropout: 0.1, lr: 1.0e-3, max_epochs: 40, patience: 5}
-burn_in: null
-calibrate: true
-notes: "causal Transformer, the attention-based deep model; trained like the GRU (no burn-in, D12), 3 seeds"

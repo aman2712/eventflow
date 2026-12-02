@@ -1,5 +1,0 @@
-experiment: compare/baselines
-model: ngram
-features: current event
-params: {order: 1, beta: 8.0}
-notes: "the brief's previous-event transition table (smoothed)"

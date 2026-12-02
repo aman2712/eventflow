@@ -1,0 +1,8 @@
+kind: selection
+description: "Which feature groups does gradient boosting need? Leave each group out, add the columns cleaning drops back, then backward elimination, checked on fresh folds. Default boosting settings, 120,000 rows per fold."
+base: models/hgb.yaml
+set: {params: {}, max_fit_rows: 120000, cleaner: {drop_noise: false}}
+groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+add_back: [audit_dropped]
+significance: 2.0
+fresh_fold_seed: 2026

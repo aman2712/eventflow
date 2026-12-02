@@ -1,7 +1,8 @@
-"""Append one row per run to results/experiments.csv.
+"""The run log: one row per run in results/experiments.csv.
 
-Every experiment that informs a decision in the report gets a row here, so any number in
-the write-up can be traced back to the code and settings that produced it.
+Every run gets a row with its score, settings, command and git commit, so any number in the report
+can be traced back to the code that produced it. Parallel jobs (a Slurm array) lock the file, so
+two runs never get the same run_id.
 """
 import csv
 import contextlib
@@ -9,8 +10,7 @@ import datetime as _dt
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-LOG_PATH = ROOT / "results" / "experiments.csv"
+from .paths import ROOT, RUN_LOG
 
 FIELDS = [
     "run_id", "timestamp_utc", "git_commit", "experiment", "model", "features", "validation",
@@ -27,7 +27,7 @@ def _git_commit():
 
 
 def log_experiment(experiment, model, features, validation, val_logloss, n_val,
-                   val_logloss_se="", fold_sd="", params="", code="", notes="", log_path=LOG_PATH):
+                   val_logloss_se="", fold_sd="", params="", code="", notes="", log_path=RUN_LOG):
     """Append one experiment row and return its run_id. Creates the file with a header if needed."""
     log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,0 @@
-experiment: models/gru
-model: gru
-features: sequence channels (sequences.py) + event and static embeddings
-params: {hidden: 128, layers: 2, max_epochs: 40, patience: 5}
-burn_in: null
-calibrate: true
-notes: "the GRU of D12 (no burn-in; same as configs/stage3/gru_burn_in_none.yaml), rerun on the GPU beside the Transformer so the two are compared on one machine type, 3 seeds"

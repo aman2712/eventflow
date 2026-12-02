@@ -1,7 +1,0 @@
-experiment: stage3/hgb_final
-model: hgb
-features: selected groups (DECISIONS.md D8), D8 settings
-params: {groups: [current, counts, recency]}
-max_fit_rows: 120000
-calibrate: true
-notes: "D8 model re-run to save out-of-fold predictions for paired comparisons and calibration"

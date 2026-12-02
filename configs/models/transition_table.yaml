@@ -1,0 +1,3 @@
+description: "transition table: next-event distribution given the current event"
+model: ngram
+params: {order: 1, beta: 8.0}

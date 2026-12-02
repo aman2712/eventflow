@@ -1,16 +1,9 @@
-"""Guards for temperature scaling: identity at T=1, recovers a known temperature, no self-fitting.
-
-Run from the repo root with:  python -m pytest tests -q
-"""
-import sys
-from pathlib import Path
+"""Guards for temperature scaling: identity at T=1, recovers a known temperature, no self-fitting."""
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-from eventflow.calibration import apply_temperature, cross_fit, fit_temperature  # noqa: E402
-from eventflow.metrics import log_loss  # noqa: E402
+from eventflow.calibration import apply_temperature, cross_fit, fit_temperature
+from eventflow.metrics import log_loss
 
 
 def _calibrated_sample(n=6000, k=14, seed=0):

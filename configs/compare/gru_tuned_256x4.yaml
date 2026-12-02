@@ -1,6 +1,0 @@
-experiment: compare/gru
-model: gru
-features: sequence channels (sequences.py) + event and static embeddings
-params: {hidden: 256, layers: 4, dropout: 0.2609, lr: 0.0007043, weight_decay: 2.577e-05, event_dim: 32, input_dim: 32, batch_size: 128, max_epochs: 80, patience: 5}
-burn_in: null
-notes: "size comparison: tuned settings, 256x4, up to 80 epochs"

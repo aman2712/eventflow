@@ -1,9 +1,0 @@
-round,weakest_group,delta,paired_se,removed,groups_after,logloss_after
-1,transitions,3.7447261753476786e-05,0.0009399962615992888,True,current lags counts decay recency time sensor_change sensor_baseline sensor_trend,1.4825553053502163
-2,lags,-0.000971510639440745,0.0010468702700290934,True,current counts decay recency time sensor_change sensor_baseline sensor_trend,1.4815837947107753
-3,sensor_baseline,0.0009544550065067471,0.0009599151055788288,True,current counts decay recency time sensor_change sensor_trend,1.482538249717282
-4,current,0.0007008667232191373,0.0010928240052177176,True,counts decay recency time sensor_change sensor_trend,1.4832391164405014
-5,decay,0.0012242326996492491,0.0010869316161451017,True,counts recency time sensor_change sensor_trend,1.4844633491401504
-6,time,0.0016765927142005953,0.0009644385496595573,True,counts recency sensor_change sensor_trend,1.4861399418543513
-7,sensor_trend,0.0011425941875839022,0.0011387828765328136,True,counts recency sensor_change,1.487282536041935
-8,sensor_change,0.005192599818764747,0.0012089657116482442,False,counts recency sensor_change,1.487282536041935

@@ -11,7 +11,7 @@ needs the inputs prepared in ways the trees do not:
                         training median, plus one indicator column each
 
 Every step is fitted on the fold's training rows only. C, the inverse L2 strength, is the one
-hyperparameter tuned (slurm/logreg.sh, DECISIONS.md D17).
+hyperparameter tuned (configs/studies/logreg_strength.yaml).
 """
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -19,10 +19,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
 
-from ..features import CATEGORICAL, GROUPS
+from ..features.history import CATEGORICAL, GROUPS
+from ..features.tabular import split_rows, tabular_features
 from ..metrics import to_full_proba
 from ..splits import SEED
-from .hgb import history_matrix
 
 QUANTILES, QUANTILE_SAMPLE = 256, 200_000
 
@@ -40,12 +40,11 @@ def make_logreg(cols, C=1.0, max_iter=3000, seed=SEED):
     return make_pipeline(prepare, LogisticRegression(C=C, max_iter=max_iter))
 
 
-def logreg_fit_predict(fold, groups=GROUPS, without=(), fitted=(), C=1.0, max_iter=3000, seed=SEED):
-    """Runner adapter (see evaluate.py)."""
-    X, cols = history_matrix(fold, groups, without, fitted, seed)
-    n = len(fold.fit_rows)
-    model = make_logreg(cols, C, max_iter, seed).fit(X.iloc[:n][cols], fold.y_fit)
-    steps = model[-1].n_iter_.max()
-    if steps >= max_iter:
+def logreg_fit_predict(fold, groups=GROUPS, without=(), extras=(), C=1.0, max_iter=3000, seed=SEED):
+    """Model function for cv.cross_validate, on the same features as models/hgb.py."""
+    X, columns = tabular_features(fold, groups, without, extras, seed)
+    X_fit, X_val = split_rows(fold, X)
+    model = make_logreg(columns, C, max_iter, seed).fit(X_fit[columns], fold.y_fit)
+    if model[-1].n_iter_.max() >= max_iter:
         print(f"fold {fold.index}: logistic regression stopped at max_iter={max_iter} before converging")
-    return to_full_proba(model.predict_proba(X.iloc[n:][cols]), model.classes_, len(fold.classes))
+    return to_full_proba(model.predict_proba(X_val[columns]), model.classes_, len(fold.classes))

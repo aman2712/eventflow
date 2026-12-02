@@ -1,73 +1,20 @@
-"""Validation splits: grouped by sequence_id, with prefix cutting (no future leakage).
+"""Validation splits: whole sequences are held out, and each held-out sequence is cut into prefixes.
 
-Audit (notebooks/02_data_audit.ipynb, AUDIT.md):
-* test prefixes are full sequences cut CUT_FROM_END = 30 events before the end (KS p = 0.78),
-* the first BURN_IN = 30 events are a different regime the test never asks about,
-* random cutoffs in [90, 220] have the same next-event mix as the test labels (chi2 p = 0.81).
+Why this design (the data audit, notebooks/02_data_audit.ipynb):
+* a test prefix is a full sequence cut CUT_FROM_END = 30 events before its end;
+* the first BURN_IN = 30 events of a sequence behave differently and the test never asks about them;
+* random cutoffs with prefix lengths in [90, 220] have the same next-event mix as the test labels
+  (chi-squared p = 0.81), so adding two of them per sequence cuts noise without changing the target.
 """
 import numpy as np
 import pandas as pd
 
-from .data import EVENT, SEQ_ID
+from .data import CUT_FROM_END, EVENT, PREFIX_MAX, PREFIX_MIN, SEQ_ID
 
 BURN_IN = 30
-CUT_FROM_END = 30
-PREFIX_MIN, PREFIX_MAX = 90, 220
 SEED = 2210
+RANDOM_CUTOFFS = 2
 
-
-def add_next_event(df):
-    """Add `next_event` (NaN on the last row of each sequence)."""
-    out = df.copy()
-    out["next_event"] = out.groupby(SEQ_ID)[EVENT].shift(-1)
-    return out
-
-
-def make_folds(df, n_splits=5, seed=SEED):
-    """Sequence-level folds (GroupKFold semantics, shuffled). Returns DataFrame[sequence_id, fold]."""
-    ids = df[SEQ_ID].drop_duplicates().to_numpy()
-    rng = np.random.default_rng(seed)
-    perm = rng.permutation(len(ids))
-    fold = np.empty(len(ids), int)
-    fold[perm] = np.arange(len(ids)) % n_splits
-    return pd.DataFrame({SEQ_ID: ids, "fold": fold})
-
-
-def make_cutoffs(df, n_random=2, seed=SEED, cut_from_end=CUT_FROM_END, pmin=PREFIX_MIN, pmax=PREFIX_MAX):
-    """Validation prefix lengths per sequence.
-
-    kind == 'test_like'      : prefix = L - 30 (exactly how the test set was built)
-    kind == 'random_in_range': extra cutoffs uniform in [90, min(220, L-1)] to cut variance;
-                               the audit found their label mix matches the test labels (chi2 p = 0.81).
-    A row with prefix_len p means: observe events 0..p-1, predict event p.
-    """
-    rng = np.random.default_rng(seed)
-    L = df.groupby(SEQ_ID, sort=True).size()
-    rows = []
-    for sid, n in L.items():
-        rows.append((sid, int(n - cut_from_end), "test_like"))
-        hi = min(pmax, n - 1)
-        if hi >= pmin:
-            for p in rng.integers(pmin, hi + 1, size=n_random):
-                rows.append((sid, int(p), "random_in_range"))
-    return pd.DataFrame(rows, columns=[SEQ_ID, "prefix_len", "kind"])
-
-
-def truncate(df, cutoffs):
-    """Return (prefix rows, labels) for the given cutoffs (one prefix per cutoff row)."""
-    pieces, labels = [], []
-    g = dict(tuple(df.groupby(SEQ_ID, sort=False)))
-    for k, (sid, p) in enumerate(cutoffs[[SEQ_ID, "prefix_len"]].itertuples(index=False)):
-        s = g[sid]
-        pre = s.iloc[:p].copy()
-        pre["cut_id"] = k
-        pieces.append(pre)
-        labels.append((k, sid, p, s[EVENT].iloc[p]))
-    return pd.concat(pieces, ignore_index=True), pd.DataFrame(labels, columns=["cut_id", SEQ_ID, "prefix_len", "next_event"])
-
-
-# ---------------------------------------------------------------------------------------------
-# Validation schemes compared in the validation-design study (python -m eventflow.validation_study)
 SCHEMES = {
     "all_transitions": "every transition of each held-out sequence (the template notebook's split)",
     "random_any": "one cutoff per held-out sequence, uniform over the whole sequence",
@@ -76,28 +23,66 @@ SCHEMES = {
 }
 
 
-def prediction_rows(df, val_ids, scheme, seed=SEED):
-    """Row indices (into df, sorted by sequence/index) of the LAST OBSERVED event of each validation prefix.
+def make_folds(df, n_splits=5, seed=SEED):
+    """Assign every sequence to one of `n_splits` folds at random. Returns DataFrame[sequence_id, fold]."""
+    ids = df[SEQ_ID].drop_duplicates().to_numpy()
+    order = np.random.default_rng(seed).permutation(len(ids))
+    fold = np.empty(len(ids), int)
+    fold[order] = np.arange(len(ids)) % n_splits
+    return pd.DataFrame({SEQ_ID: ids, "fold": fold})
 
-    The target for a prediction row r is the event at r + 1. Only sequences in `val_ids` are used.
+
+def prediction_rows(df, val_ids, scheme, seed=SEED):
+    """Row numbers of the last observed event of every validation prefix of the sequences in `val_ids`.
+
+    `df` is sorted by sequence and index; the answer for prediction row r is the event at r + 1.
+    """
+    if scheme not in SCHEMES:
+        raise ValueError(f"unknown scheme {scheme!r}; choose from {list(SCHEMES)}")
+    rng = np.random.default_rng(seed)
+    seq = df[SEQ_ID].to_numpy()
+    starts = np.r_[0, np.flatnonzero(seq[1:] != seq[:-1]) + 1]
+    lengths = np.diff(np.r_[starts, len(seq)])
+    held_out = np.isin(seq[starts], list(val_ids))
+    rows = [_prefix_ends(start, length, scheme, rng) for start, length in zip(starts[held_out], lengths[held_out])]
+    return np.concatenate([np.asarray(r, int) for r in rows])
+
+
+def _prefix_ends(start, length, scheme, rng):
+    if scheme == "all_transitions":
+        return np.arange(start, start + length - 1)
+    if scheme == "random_any":
+        return [start + rng.integers(0, length - 1)]
+    ends = [start + length - CUT_FROM_END - 1]
+    if scheme == "test_like_plus":
+        longest = min(PREFIX_MAX, length - 1)
+        ends += [start + p - 1 for p in rng.integers(PREFIX_MIN, longest + 1, size=RANDOM_CUTOFFS)]
+    return ends
+
+
+def make_cutoffs(df, n_random=RANDOM_CUTOFFS, seed=SEED):
+    """Validation prefix lengths per sequence, as a table (used by the EDA and the cleaning tests).
+
+    kind 'test_like' is prefix = L - 30; kind 'random_in_range' is uniform in [90, min(220, L-1)].
+    A prefix of length p observes events 0..p-1 and asks for event p.
     """
     rng = np.random.default_rng(seed)
-    s = df[SEQ_ID].to_numpy()
-    starts = np.r_[0, np.flatnonzero(s[1:] != s[:-1]) + 1]
-    lengths = np.diff(np.r_[starts, len(s)])
-    keep = np.isin(s[starts], list(val_ids))
-    out = []
-    for st, L in zip(starts[keep], lengths[keep]):
-        if scheme == "all_transitions":
-            out.append(np.arange(st, st + L - 1))
-        elif scheme == "random_any":
-            out.append([st + rng.integers(0, L - 1)])
-        elif scheme in ("test_like", "test_like_plus"):
-            rows = [st + L - CUT_FROM_END - 1]
-            if scheme == "test_like_plus":
-                hi = min(PREFIX_MAX, L - 1)
-                rows += [st + p - 1 for p in rng.integers(PREFIX_MIN, hi + 1, size=2)]
-            out.append(rows)
-        else:
-            raise ValueError(f"unknown scheme {scheme!r}; choose from {list(SCHEMES)}")
-    return np.concatenate([np.asarray(r, int) for r in out])
+    rows = []
+    for sid, length in df.groupby(SEQ_ID, sort=True).size().items():
+        rows.append((sid, int(length - CUT_FROM_END), "test_like"))
+        longest = min(PREFIX_MAX, length - 1)
+        if longest >= PREFIX_MIN:
+            rows += [(sid, int(p), "random_in_range") for p in rng.integers(PREFIX_MIN, longest + 1, size=n_random)]
+    return pd.DataFrame(rows, columns=[SEQ_ID, "prefix_len", "kind"])
+
+
+def truncate(df, cutoffs):
+    """(prefix rows, labels): one prefix per cutoff row, numbered by `cut_id`."""
+    by_sequence = dict(tuple(df.groupby(SEQ_ID, sort=False)))
+    pieces, labels = [], []
+    for cut_id, (sid, length) in enumerate(cutoffs[[SEQ_ID, "prefix_len"]].itertuples(index=False)):
+        sequence = by_sequence[sid]
+        pieces.append(sequence.iloc[:length].assign(cut_id=cut_id))
+        labels.append((cut_id, sid, length, sequence[EVENT].iloc[length]))
+    return (pd.concat(pieces, ignore_index=True),
+            pd.DataFrame(labels, columns=["cut_id", SEQ_ID, "prefix_len", "next_event"]))

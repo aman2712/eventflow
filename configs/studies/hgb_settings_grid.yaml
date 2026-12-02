@@ -1,0 +1,72 @@
+description: "A small grid of gradient-boosting settings (candidate 0 is the defaults) on the selected and the full group sets, 120,000 rows per fold. Each candidate is compared with candidate 0 on the same groups."
+base: models/earlier/hgb_d8.yaml
+reference: selected_c0
+variants:
+  selected_c0: {}
+  full_c0: {params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend], vs: selected_c0}
+  selected_c1: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}}
+  full_c1:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c2: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 80, l2_regularization: 1.0}}
+  full_c2:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 80, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c3: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 15, min_samples_leaf: 80, l2_regularization: 1.0}}
+  full_c3:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 15, min_samples_leaf: 80, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c4: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 200, l2_regularization: 1.0}}
+  full_c4:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 200, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c5: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 40, l2_regularization: 1.0}}
+  full_c5:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 40, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c6: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 5.0}}
+  full_c6:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 5.0}
+    vs: full_c0
+  selected_c7: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 200, l2_regularization: 5.0}}
+  full_c7:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 200, l2_regularization: 5.0}
+    vs: full_c0
+  selected_c8: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 15, min_samples_leaf: 200, l2_regularization: 5.0}}
+  full_c8:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 15, min_samples_leaf: 200, l2_regularization: 5.0}
+    vs: full_c0
+  selected_c9: {params.max_iter: 1000, params.hgb: {learning_rate: 0.1, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}}
+  full_c9:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.1, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}
+    vs: full_c0
+  selected_c10: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0, max_features: 0.5}}
+  full_c10:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0, max_features: 0.5}
+    vs: full_c0
+  selected_c11: {params.max_iter: 1000, params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 200, l2_regularization: 5.0, max_features: 0.5}}
+  full_c11:
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend]
+    params.max_iter: 1000
+    params.hgb: {learning_rate: 0.03, max_leaf_nodes: 63, min_samples_leaf: 200, l2_regularization: 5.0, max_features: 0.5}
+    vs: full_c0

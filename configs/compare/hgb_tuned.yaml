@@ -1,5 +1,0 @@
-experiment: compare/baselines
-model: hgb
-features: eight history groups (DECISIONS.md D10), all rows, D16 tuned settings
-params: {groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend], max_iter: 1000, hgb: {learning_rate: 0.033, max_leaf_nodes: 33, min_samples_leaf: 246, l2_regularization: 9.7, max_features: 0.52}}
-notes: "gradient boosting with the Optuna-tuned settings as rounded in DECISIONS.md D16 (confirmation pending there)"

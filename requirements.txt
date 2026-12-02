@@ -6,7 +6,6 @@ torch
 matplotlib
 seaborn
 pyyaml
-tqdm
 jupyter
 pytest
 optuna

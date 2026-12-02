@@ -1,0 +1,30 @@
+description: "The feature audit on all training rows: each group left out, the dropped columns added back, fold-fitted representations added, cleaning choices, and two joint drops."
+base: models/hgb.yaml
+set:
+  params: {groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend],
+           max_iter: 1000}
+reference: full
+variants:
+  full: {}
+  no_current: {params.without: [current]}
+  no_lags: {params.without: [lags]}
+  no_counts: {params.without: [counts]}
+  no_decay: {params.without: [decay]}
+  no_recency: {params.without: [recency]}
+  no_transitions: {params.without: [transitions]}
+  no_time: {params.without: [time]}
+  no_sensor_change: {params.without: [sensor_change]}
+  no_sensor_baseline: {params.without: [sensor_baseline]}
+  no_sensor_trend: {params.without: [sensor_trend]}
+  keep_noise: {cleaner: {drop_noise: false}}
+  add_audit:
+    cleaner: {drop_noise: false}
+    params.groups: [current, lags, counts, decay, recency, transitions, time, sensor_change, sensor_baseline, sensor_trend,
+                    audit_dropped]
+  plus_regime: {params.extras: [regime]}
+  plus_ngram: {params.extras: [ngram]}
+  burn_in_none: {burn_in: null}
+  burn_in_60: {burn_in: 60}
+  no_spike_handling: {cleaner: {spike_z: .inf}}
+  no_transitions_time: {params.without: [transitions, time]}
+  no_sensors: {params.without: [sensor_change, sensor_baseline, sensor_trend]}

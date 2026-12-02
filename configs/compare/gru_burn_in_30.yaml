@@ -1,5 +1,0 @@
-experiment: compare/gru
-model: gru
-features: sequence channels (sequences.py) + event and static embeddings
-params: {hidden: 128, layers: 2, max_epochs: 40, patience: 5}
-notes: "GRU trained on the same targets as the baselines (burn-in 30), for a like-for-like comparison"

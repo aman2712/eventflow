@@ -1,0 +1,9 @@
+description: "The first two baselines: a 4-gram on events only, and gradient boosting on the seven history groups of the time."
+base: models/ngram3.yaml
+reference: ngram4
+variants:
+  ngram4: {params.order: 4}
+  hgb_history:
+    base: models/hgb.yaml
+    params: {groups: [current, lags, counts, recency, time, sensor_change, sensor_baseline]}
+    max_fit_rows: 120000
