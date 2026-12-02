@@ -12,3 +12,4 @@ STUDIES_DIR = RESULTS_DIR / "studies"          # one comparison table per study
 TUNING_DIR = RESULTS_DIR / "tuning"
 VALIDATION_DESIGN_DIR = RESULTS_DIR / "validation_design"
 GENERATION_DIR = RESULTS_DIR / "generation"
+ERROR_ANALYSIS_DIR = RESULTS_DIR / "error_analysis"

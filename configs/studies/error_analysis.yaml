@@ -1,0 +1,5 @@
+kind: error_analysis
+description: "Where does the final GRU lose, and where does it beat the tuned trees? From the saved predictions of final_models; trains nothing."
+study: studies/final_models.yaml
+model: gru
+compare_with: hgb

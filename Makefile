@@ -45,7 +45,7 @@ CODE_EXCLUDES = --exclude .git --exclude data --exclude results --exclude logs -
 	--exclude __pycache__ --exclude .venv --exclude .ipynb_checkpoints --exclude '*.egg-info' \
 	--exclude .DS_Store --exclude AI2210_EventFlow_Dataset.zip
 # Result folders written on the cluster that are copied back (add or update only, never delete).
-PULLED_RESULTS = studies tuning validation_design generation
+PULLED_RESULTS = studies tuning validation_design generation error_analysis
 
 .PHONY: hpc-data hpc-sync hpc hpc-status hpc-logs hpc-cancel hpc-pull
 

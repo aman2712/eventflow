@@ -64,7 +64,7 @@ def task_count(spec):
 
 
 def comparison_table(spec, todo):
-    scored = _seed_means(todo)
+    scored = seed_means(todo)
     for name, weights in spec.get("blends", {}).items():
         scored[name] = _blend(scored, weights)
     reference = spec.get("reference", next(iter(spec["variants"])))
@@ -75,7 +75,7 @@ def comparison_table(spec, todo):
     return pd.DataFrame(rows)
 
 
-def _seed_means(todo):
+def seed_means(todo):
     """{variant: probabilities averaged over its seeds, labels, folds, single-seed scores, settings}."""
     scored = {}
     for variant, r in todo:
