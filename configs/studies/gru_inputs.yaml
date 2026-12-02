@@ -1,5 +1,5 @@
-description: "What each input group is worth to the tuned GRU: the GRU re-run without one group at a time, three seeds each. A positive diff means the group helps."
-base: models/earlier/gru_256x3.yaml
+description: "What each input group is worth to the GRU. The tuned GRU without one group at a time, three seeds each."
+base: earlier/gru_256x3
 seeds: [0, 1, 2]
 reference: all_inputs
 variants:

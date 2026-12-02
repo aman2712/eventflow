@@ -1,4 +1,4 @@
-description: "the first GRU: 128 units x 2 layers at the default training settings, no burn-in"
+description: "The first GRU: 128 units x 2 layers, default settings, no burn-in."
 model: gru
 params: {hidden: 128, layers: 2, max_epochs: 40, patience: 5}
 burn_in: null

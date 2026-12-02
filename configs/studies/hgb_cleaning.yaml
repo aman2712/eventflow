@@ -1,5 +1,5 @@
-description: "Cleaning choices for the classical model (burn-in, spike handling), and how much more training data helps."
-base: models/earlier/hgb_d8.yaml
+description: "Burn-in, spike handling and data size for the trees. On the first selected tree model."
+base: earlier/hgb_d8
 reference: selected
 variants:
   selected: {}

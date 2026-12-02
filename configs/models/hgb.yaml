@@ -1,4 +1,4 @@
-description: "gradient boosting on the eight history feature groups, Optuna-tuned (tuning_hgb, confirmed by hgb_tuning_confirm)"
+description: "Gradient boosting on the eight history feature groups, tuned. Settings from tuning_hgb, confirmed by hgb_tuning_confirm."
 model: hgb
 params:
   groups: [current, lags, counts, decay, recency, sensor_change, sensor_baseline, sensor_trend]

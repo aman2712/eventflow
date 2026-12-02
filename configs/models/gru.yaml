@@ -1,4 +1,4 @@
-description: "GRU 256 x 3, tuned (tuning_gru), without the four input groups that did not help (gru_slim)"
+description: "GRU, 256 units x 3 layers, tuned and slimmed. Settings from tuning_gru; four input groups dropped after gru_slim."
 model: gru
 params: {hidden: 256, layers: 3, dropout: 0.2609, lr: 0.0007043, weight_decay: 2.577e-05, event_dim: 32,
          input_dim: 32, batch_size: 128, max_epochs: 40, patience: 5, drop: [static, sensor_z, quality, position]}

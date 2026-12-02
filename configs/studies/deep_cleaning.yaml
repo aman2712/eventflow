@@ -1,5 +1,5 @@
-description: "Cleaning choices for the GRU: burn-in at 30, none, or 60, and spike handling. Three seeds each."
-base: models/earlier/gru_128x2.yaml
+description: "Burn-in and spike handling for the GRU. Burn-in at 30, none or 60, and spikes kept; three seeds each."
+base: earlier/gru_128x2
 set: {burn_in: 30, calibrate: true}
 seeds: [0, 1, 2]
 reference: burn_in_30

@@ -1,14 +1,14 @@
-description: "The final model of each family and the simple baselines, on identical validation rows."
-base: models/gru.yaml
+description: "The final model of each family, side by side. With the simple baselines and a GRU-plus-trees blend, on identical validation rows."
+base: gru
 seeds: [0, 1, 2]
 reference: gru
 variants:
-  prior: {base: models/prior.yaml, seeds: [null]}
-  transition_table: {base: models/transition_table.yaml, seeds: [null]}
-  ngram3: {base: models/ngram3.yaml, seeds: [null]}
-  logreg: {base: models/logreg.yaml, seeds: [null]}
-  hgb: {base: models/hgb.yaml, seeds: [null]}
-  transformer: {base: models/transformer.yaml}
+  prior: {base: prior, seeds: [null]}
+  transition_table: {base: transition_table, seeds: [null]}
+  ngram3: {base: ngram3, seeds: [null]}
+  logreg: {base: logreg, seeds: [null]}
+  hgb: {base: hgb, seeds: [null]}
+  transformer: {base: transformer}
   gru: {}
 blends:
   gru_and_hgb: {gru: 0.8, hgb: 0.2}

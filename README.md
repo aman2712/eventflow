@@ -6,7 +6,7 @@ This is our AI2210 group project. Each of 6,500 simulated machines produces a ti
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-make setup                 # installs requirements.txt and this package
+make setup                 # installs requirements.txt, this package and the eventflow command
 ```
 
 Put `AI2210_EventFlow_Dataset.zip` in the repo root and run `make data`, or unzip the three CSVs into `data/raw/` yourself. The data is not tracked by git. `make test` runs the test suite, which takes about four minutes and needs the data.
@@ -21,12 +21,13 @@ There is one pipeline and one command. Every model goes through the same steps:
 4. A model from `models/` trains on the fold and returns probabilities for the validation prefixes. `cv.py` runs this for every fold.
 5. `experiment.py` logs the run to `results/experiments.csv` and saves its out-of-fold predictions.
 
-What to run is written in YAML. A model config in `configs/models/` says which model, with which settings, validated how. A study in `configs/studies/` is a set of runs that answers one question, such as "what is each input group worth to the GRU?"
+What to run is written in YAML. A model config in `configs/models/` says which model, with which settings, validated how. A study in `configs/studies/` is a set of runs that answers one question, such as "what is each input group worth to the GRU?" Both are named by their file name without `.yaml`, and `make setup` installs the `eventflow` command that runs them.
 
 ```bash
-python -m eventflow run configs/models/gru.yaml --seed 0      # cross-validate one model
-python -m eventflow study configs/studies/gru_inputs.yaml     # run a study and write its table
-python -m eventflow study configs/studies/gru_inputs.yaml --task 3   # just one of its runs
+eventflow list                        # every model config and study, with what it's for
+eventflow run gru --seed 0            # cross-validate one model
+eventflow study gru_inputs            # run a study and write its table
+eventflow study gru_inputs --task 3   # just one of its runs
 ```
 
 A study writes a table to `results/studies/<study>.csv`. Every row compares a variant with a reference on the same validation rows, as a paired difference in Log Loss with its standard error. Negative means the variant is better.
@@ -37,16 +38,16 @@ A run is saved under a fingerprint of its exact settings. If any study asks for 
 
 Our submission blends two models: 0.8 times the GRU's probabilities plus 0.2 times the tuned trees'. Both were refitted on all 6,500 training sequences, and the test labels were read once, at the end, to score them.
 
-| model | test Log Loss (900 prefixes) | validation Log Loss | config |
+| model | test Log Loss (900 prefixes) | validation Log Loss | config or study |
 |---|---|---|---|
-| blend: 0.8 GRU + 0.2 trees | 1.4466 | 1.4180 | `configs/studies/submission.yaml` |
-| GRU, tuned and slimmed | 1.4544 | 1.4207 | `configs/models/gru.yaml` |
-| gradient boosting, tuned | 1.4653 | 1.4547 | `configs/models/hgb.yaml` |
-| Transformer with ALiBi attention | | 1.4489 | `configs/models/transformer.yaml` |
-| logistic regression | | 1.5201 | `configs/models/logreg.yaml` |
-| 3-gram on events only | | 1.6412 | `configs/models/ngram3.yaml` |
-| transition table | | 1.7706 | `configs/models/transition_table.yaml` |
-| training prior | | 2.1680 | `configs/models/prior.yaml` |
+| blend: 0.8 GRU + 0.2 trees | 1.4466 | 1.4180 | `submission` |
+| GRU, tuned and slimmed | 1.4544 | 1.4207 | `gru` |
+| gradient boosting, tuned | 1.4653 | 1.4547 | `hgb` |
+| Transformer with ALiBi attention | | 1.4489 | `transformer` |
+| logistic regression | | 1.5201 | `logreg` |
+| 3-gram on events only | | 1.6412 | `ngram3` |
+| transition table | | 1.7706 | `transition_table` |
+| training prior | | 2.1680 | `prior` |
 
 Only the submission and its two parts were scored on the test set; the other models were compared on validation alone, so the test labels never influenced a choice. For comparison, the brief's simple baselines score about 1.81 (transition table) and 1.75 (template logistic regression) on the test set. Validation scores are on the five project folds (19,500 prefixes), with the GRU and Transformer averaged over three seeds.
 
@@ -75,14 +76,14 @@ Temperature scaling changed no model by more than 0.0002, so the models are alre
 
 ## Reproducing the final result
 
-Everything after step 1 runs through `python -m eventflow`. The deep models want a GPU, so steps 2 and 4 are best run on the cluster (see below); steps 3 and 5 only read saved predictions and run anywhere in a minute.
+Everything after step 1 is an `eventflow` command. The deep models want a GPU, so steps 2 and 4 are best run on the cluster (see below); steps 3 and 5 only read saved predictions and run anywhere in a minute.
 
 ```bash
-make setup && make data                                              # 1. install, unzip the data
-python -m eventflow study configs/studies/final_models.yaml          # 2. every final model on the same folds (11 runs, about 1.5 hours on the cluster)
-python -m eventflow study configs/studies/error_analysis.yaml        # 3. error analysis of the GRU
-python -m eventflow study configs/studies/generation.yaml            # 4. the generation study (a few minutes on a GPU)
-python -m eventflow study configs/studies/submission.yaml            # 5. refit on all training data, write and score the test predictions
+make setup && make data           # 1. install, unzip the data
+eventflow study final_models      # 2. every final model on the same folds (11 runs, about 1.5 hours on the cluster)
+eventflow study error_analysis    # 3. error analysis of the GRU
+eventflow study generation        # 4. the generation study (a few minutes on a GPU)
+eventflow study submission        # 5. refit on all training data, write and score the test predictions
 ```
 
 Step 5 needs step 2's saved predictions to choose the blend weight, and it refits four models on all the training data (three GRU seeds and the trees, about an hour in all, mostly the trees). Its outputs go to `results/predictions/`: `test_probabilities.csv` (one row per test sequence, one column per event), `test_scores.csv` and `blend_weight.csv`.
@@ -94,11 +95,11 @@ Any other number in this README comes from the study named next to it, and runs 
 Code is edited on a laptop, mirrored to the cluster with rsync, and jobs are submitted over ssh with `make`. This needs the university VPN, an ssh host alias (`mbzu-hpc` by default, or `HPC=<alias>`), a venv at `~/venvs/eventflow` on the cluster and the data uploaded once with `make hpc-data`. The cluster's Python can't build a normal venv, so create it with `uv venv` and install torch built for CUDA 12.8 (`--index-url https://download.pytorch.org/whl/cu128`), which is what the GPU nodes' driver supports.
 
 ```bash
-make hpc STUDY=configs/studies/gru_inputs.yaml GPU=1    # a job array with one task per run
-make hpc RUN="run configs/models/gru.yaml --seed 0" GPU=1
-make hpc-status                                         # also hpc-logs JOB=<id>, hpc-cancel JOB=<id>
-make hpc-pull                                           # merge the cluster's runs into results/
-python -m eventflow study configs/studies/gru_inputs.yaml   # every run is found done; writes the table
+make hpc STUDY=gru_inputs GPU=1         # a job array with one task per run
+make hpc RUN="run gru --seed 0" GPU=1   # any single eventflow command as one job
+make hpc-status                         # also hpc-logs JOB=<id>, hpc-cancel JOB=<id>
+make hpc-pull                           # merge the cluster's runs into results/
+eventflow study gru_inputs              # every run is found done; writes the table
 ```
 
 `cluster/job.slurm` is the only job script. Our student QOS allows 2 running jobs and about 64 GB per user, and the rest wait in the queue. Commit before submitting, since runs log the commit they ran on.
@@ -107,7 +108,7 @@ python -m eventflow study configs/studies/gru_inputs.yaml   # every run is found
 
 | path | what it holds |
 |---|---|
-| `src/eventflow/` | the pipeline; `python -m eventflow` is its command line (`cli.py`) |
+| `src/eventflow/` | the pipeline; `eventflow` is its command line (`cli.py`) |
 | `configs/models/` | the final model of each family; `earlier/` has versions some studies compare against |
 | `configs/studies/` | one YAML per study |
 | `results/experiments.csv` | the run log: every run's score, settings, command and commit |

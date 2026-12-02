@@ -1,4 +1,4 @@
-description: "causal Transformer with ALiBi attention, 3 blocks x 4 heads, trained like the GRU"
+description: "Causal Transformer with ALiBi attention, trained like the GRU. 3 blocks of 4 heads."
 model: transformer
 params: {d_model: 128, heads: 4, layers: 3, ff: 256, dropout: 0.1, lr: 1.0e-3, max_epochs: 40, patience: 5}
 burn_in: null

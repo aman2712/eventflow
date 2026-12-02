@@ -1,5 +1,5 @@
-description: "The Stage 3 candidates side by side: the first selected trees, tuned trees on all ten groups and on the re-selected groups (120,000 rows per fold), and the first GRU with and without burn-in."
-base: models/earlier/hgb_d8.yaml
+description: "The Stage 3 candidates side by side. The first selected trees, tuned trees on all ten groups and on the re-selected groups, and the first GRU with and without burn-in."
+base: earlier/hgb_d8
 set: {calibrate: true}
 reference: first_selected
 variants:
@@ -10,5 +10,5 @@ variants:
   tuned_reselected:
     params: {groups: [counts, recency, sensor_change], max_iter: 1000,
              hgb: {max_features: 0.5, learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0}}
-  gru_burn_in_30: {base: models/earlier/gru_128x2.yaml, burn_in: 30, seeds: [0, 1, 2]}
-  gru_no_burn_in: {base: models/earlier/gru_128x2.yaml, seeds: [0, 1, 2]}
+  gru_burn_in_30: {base: earlier/gru_128x2, burn_in: 30, seeds: [0, 1, 2]}
+  gru_no_burn_in: {base: earlier/gru_128x2, seeds: [0, 1, 2]}

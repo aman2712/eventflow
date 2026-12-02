@@ -18,12 +18,12 @@ report:
 # mirrored with rsync, and jobs are submitted over ssh. Needs the university VPN and an ssh host alias.
 #
 #   make hpc-data                                    one-time upload of data/raw
-#   make hpc STUDY=configs/studies/x.yaml [GPU=1]    sync, then run the study as a job array (one task per run)
-#   make hpc RUN="run configs/models/gru.yaml --seed 0" GPU=1     sync, then any one command as a single job
+#   make hpc STUDY=gru_inputs [GPU=1]            sync, then run the study as a job array (one task per run)
+#   make hpc RUN="run gru --seed 0" GPU=1        sync, then any one eventflow command as a single job
 #   make hpc-status | hpc-logs JOB=<id> | hpc-cancel JOB=<id>
 #   make hpc-pull                                    merge the cluster's runs into results/, fetch predictions
 #
-# After a study's array finishes: make hpc-pull, then `python -m eventflow study <yaml>` locally. Every
+# After a study's array finishes: make hpc-pull, then `eventflow study <name>` locally. Every
 # run is found already done, so this only writes the study's table.
 # Extra sbatch options: SBATCH="--time=08:00:00 --mem=64G"
 # ---------------------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ else
 endif
 
 hpc:
-	@test -n "$(STUDY)$(RUN)" || { echo 'usage: make hpc STUDY=configs/studies/x.yaml [GPU=1]  or  make hpc RUN="<eventflow command>" [GPU=1]'; exit 1; }
+	@test -n "$(STUDY)$(RUN)" || { echo 'usage: make hpc STUDY=<study name> [GPU=1]  or  make hpc RUN="<eventflow command>" [GPU=1]'; exit 1; }
 	@$(MAKE) --no-print-directory hpc-sync
 	@gpu="$(if $(GPU),--gres=gpu:1)"; \
 	if [ -n "$(STUDY)" ]; then \

@@ -1,2 +1,2 @@
 kind: validation_design
-description: "Which validation scheme should model selection use? Label-free checks against the test inputs, and the score, noise and model ranking each scheme gives."
+description: "Which validation scheme to select models on. Label-free checks against the test inputs, and the score, noise and ranking each scheme gives."

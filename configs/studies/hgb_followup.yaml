@@ -1,5 +1,5 @@
-description: "Follow-up on the groups re-selected at tuned settings (feature_selection_tuned): add the fold-fitted groups, trim inside the kept groups, then the trimmed model against the first selected model, also on fresh folds."
-base: models/earlier/hgb_d8.yaml
+description: "Adding to and trimming the re-selected tree groups. Adds the fold-fitted groups, trims inside the kept groups, then compares the trimmed model with the first selected one, also on fresh folds."
+base: earlier/hgb_d8
 set:
   params: {groups: [counts, recency, sensor_change], max_iter: 1000,
            hgb: {learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 80, l2_regularization: 1.0, max_features: 0.5}}

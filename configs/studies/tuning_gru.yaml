@@ -1,6 +1,6 @@
 kind: tuning
-description: "Optuna search over the GRU's size, regularisation and optimiser settings, model seed 0. The first trial is the first GRU (128 x 2)."
-base: models/earlier/gru_128x2.yaml
+description: "Optuna search over the GRU's settings. Size, regularisation and optimiser, with model seed 0."
+base: earlier/gru_128x2
 set: {params.seed: 0}
 search:
   params.hidden: {choices: [64, 96, 128, 192, 256]}

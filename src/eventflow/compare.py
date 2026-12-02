@@ -3,7 +3,7 @@
 A comparison study (configs/studies/*.yaml without a `kind`, or `kind: compare`) has:
 
   description   what the study asks
-  base          the model config every variant starts from (path relative to configs/)
+  base          the model config every variant starts from, by name (e.g. `gru`)
   set           {dotted key: value} overrides applied to every variant (optional)
   seeds         model seeds; each variant runs once per seed and is scored on the mean of its
                 seeds' probabilities (optional; without it each variant runs once). A variant can
@@ -36,7 +36,7 @@ def runs(study, spec, sample=None):
         for seed in overrides.get("seeds", spec.get("seeds", [None])):
             seeded = cfg if seed is None else with_overrides(cfg, {"params.seed": seed})
             label = f"{study}/{variant}" + ("" if seed is None else f" (seed {seed})")
-            command = f"python -m eventflow study configs/studies/{study}.yaml  # {label}"
+            command = f"eventflow study {study}  # {label}"
             found.append((variant, Run(f"{study}/{variant}", seeded, sample, command)))
     order = {key: i for i, key in enumerate(dict.fromkeys(repr(cv_settings(r.cfg)) for _, r in found))}
     return sorted(found, key=lambda vr: order[repr(cv_settings(vr[1].cfg))])

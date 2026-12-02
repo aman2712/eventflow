@@ -1,6 +1,6 @@
 """The generation study: the GRU as an autoregressive generator of event sequences.
 
-A study with `kind: generation` (configs/studies/generation.yaml). The predictive GRU reads sensor
+A study with `kind: generation` (`eventflow study generation`). The predictive GRU reads sensor
 readings, which do not exist after the first generated step, so the study trains an events-only
 version of it: the same network with every other input group removed (`params.drop`). That model
 is trained on the training sequences of one fold; its next-event Log Loss on the fold's validation
@@ -257,7 +257,7 @@ def _log_score(study, cfg, fold, P, sample):
     y = fold.y_val
     log_experiment(f"{study}/events_only_gru", cfg["model"], cfg.get("description", ""), "test_like_plus (fold 0 only)",
                    log_loss(P, y), len(y), log_loss_se(P, y), "", params=json.dumps(cfg.get("params", {})),
-                   code=f"python -m eventflow study configs/studies/{study}.yaml",
+                   code=f"eventflow study {study}",
                    notes="the generator's model scored as a next-event predictor on one fold",
                    log_path=RUN_LOG if sample is None else SAMPLE_RUN_LOG)
     print(f"events-only GRU, fold {fold.index}: log loss {log_loss(P, y):.4f} ± {log_loss_se(P, y):.4f}")
