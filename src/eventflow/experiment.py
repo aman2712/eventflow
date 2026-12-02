@@ -63,12 +63,13 @@ def folds_for(cfg, sample=None):
     key = (cv_settings(cfg), sample)
     if key not in _FOLDS:
         _FOLDS.clear()
-        _FOLDS[key] = make_cv_folds(_training_data(sample), key[0])
+        _FOLDS[key] = make_cv_folds(training_data(sample), key[0])
     return _FOLDS[key]
 
 
 @cache
-def _training_data(sample):
+def training_data(sample=None):
+    """The training table, or its first `sample` sequences; loaded once per process."""
     train = load_train()
     return first_sequences(train, sample) if sample else train
 

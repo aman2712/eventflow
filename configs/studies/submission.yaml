@@ -1,0 +1,5 @@
+kind: submission
+description: "The final predictions: the GRU blended with the tuned trees (weight chosen on held-out folds of final_models), both refitted on all training sequences and scored once on the test set."
+study: studies/final_models.yaml
+blend: [gru, hgb]
+weight_step: 0.05

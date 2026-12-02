@@ -112,6 +112,31 @@ def make_cv_folds(train, settings=CVSettings()):
     return folds
 
 
+def make_final_fold(train, test, settings=CVSettings()):
+    """One Fold that trains on every training sequence and predicts the next event of each test prefix.
+
+    The table is the training sequences followed by the test prefixes, cleaned by a Cleaner fitted
+    on the training sequences only. Its validation rows are the last event of each test prefix, in
+    the order of the prefixes' sequence ids; their answers are unknown, so y_val is -1.
+    """
+    if set(train[SEQ_ID]) & set(test[SEQ_ID]):
+        raise ValueError("training and test sequence ids overlap")
+    classes = event_vocabulary(train)
+    table = Cleaner(**dict(settings.cleaner)).fit(train).transform(pd.concat([train, test], ignore_index=True))
+    seq, pos = table[SEQ_ID].to_numpy(), table[IDX].to_numpy()
+    ev = table[EVENT].map({c: i for i, c in enumerate(classes)}).to_numpy()
+    last = np.r_[seq[1:] != seq[:-1], True]
+    next_ev = np.where(last, -1, np.r_[ev[1:], -1])
+    in_train = np.isin(seq, train[SEQ_ID].unique())
+    fit_rows = np.flatnonzero(in_train & (next_ev >= 0) & (pos + 1 >= (settings.burn_in or 0)))
+    if settings.max_fit_rows and len(fit_rows) > settings.max_fit_rows:
+        rng = np.random.default_rng(settings.fold_seed)
+        fit_rows = np.sort(rng.choice(fit_rows, settings.max_fit_rows, replace=False))
+    val_rows = np.flatnonzero(~in_train & last)
+    final = settings.n_splits          # an index no validation fold has, so its random draws are its own
+    return Fold(final, table, classes, ev, pos, next_ev, in_train, fit_rows, val_rows)
+
+
 def fold_predictions(fit_predict, folds):
     """Yield (fold, P) for each fold: the model trained on the fold, scored on its validation rows."""
     for fold in folds:
