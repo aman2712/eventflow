@@ -2,11 +2,12 @@
 
     python report/make_figures.py      (or: make report)
 
-Writes report/figures/{rollout,per_class,calibration}.pdf.
+Writes report/figures/{eda,rollout,per_class,calibration}.pdf.
 """
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -26,6 +27,30 @@ plt.rcParams.update({
 })
 
 
+def eda():
+    """Two findings behind the history features: memory fades with distance, and events burst then go quiet."""
+    memory = pd.read_csv(RESULTS / "eda_dynamics" / "memory_by_lag.csv")
+    hazard = pd.read_csv(RESULTS / "eda_dynamics" / "hazard_ratio_since_last.csv", index_col=0).loc[:45]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(6.6, 2.2))
+    left.plot(memory.lag, memory.extra_info_given_current_nats, color=BLUE, lw=2, marker="o", ms=3.5,
+              markeredgecolor="white", markeredgewidth=0.5)
+    left.set_xlabel("events back")
+    left.set_ylabel("extra information (nats)")
+    left.set_title("(a) Memory fades with distance", loc="left")
+    for name, color in (("COOLING_FAULT", ORANGE), ("MAINTENANCE_CHECK", AQUA)):
+        right.plot(hazard.index, hazard[name], color=color, lw=1.6, label=name)
+    right.axhline(1, color=GREY, lw=0.8, ls="--")
+    right.set_yscale("log")
+    right.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    right.set_yticks([0.2, 0.5, 1, 2, 5], ["0.2", "0.5", "1", "2", "5"])
+    right.set_xlabel("events since this type last occurred")
+    right.set_ylabel("chance next (x usual)")
+    right.set_title("(b) Bursts, quiet spells, a rhythm", loc="left")
+    right.legend(loc="upper right", fontsize=6.5)
+    fig.tight_layout(w_pad=2)
+    fig.savefig(OUT / "eda.pdf")
+
+
 def rollout():
     """One held-out prefix: its last events, the real continuation and two sampled ones, one row per event type."""
     examples = pd.read_csv(RESULTS / "generation" / "examples.csv")
@@ -36,7 +61,7 @@ def rollout():
               ("GRU sample 2", rows["GRU sample 2"], AQUA, "^")]
     order = sorted({e for _, s, _, _ in series for e in s} | set(tail))
     y = {e: i for i, e in enumerate(order)}
-    fig, axes = plt.subplots(3, 1, figsize=(6.6, 7.2), sharex=True, sharey=True)
+    fig, axes = plt.subplots(3, 1, figsize=(6.6, 5.6), sharex=True, sharey=True)
     for ax, (label, events, color, marker) in zip(axes, series):
         steps = np.arange(1, len(events) + 1)
         ax.plot(np.arange(-len(tail) + 1, 1), [y[e] for e in tail], color=GREY, lw=0.6, alpha=0.6, marker="o", ms=4)
@@ -87,6 +112,6 @@ def calibration():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for draw in (rollout, per_class, calibration):
+    for draw in (eda, rollout, per_class, calibration):
         draw()
         print("wrote", draw.__name__)
